@@ -5,7 +5,9 @@ let page = 0;
 let expensePage = 0;
 const pageSize = 24;
 const inlinePaymentLimit = 3;
-const paymentHistoryPageSize = 10;
+// Satu ukuran halaman untuk seluruh rincian di halaman Warga agar daftar
+// pembayaran dan rincian keuangan terasa konsisten di desktop maupun ponsel.
+const detailPageSize = 5;
 let paymentHistory = [];
 let paymentHistoryPage = 0;
 let financeSummary = { opening_balance: 0, income: 0, expense: 0, balance: 0 };
@@ -78,10 +80,10 @@ function appendPaymentRow(list, payment) {
 
 function renderPaymentHistoryDialog() {
   const list = byId("#payment-history-list");
-  const pageCount = Math.max(1, Math.ceil(paymentHistory.length / paymentHistoryPageSize));
+  const pageCount = Math.max(1, Math.ceil(paymentHistory.length / detailPageSize));
   paymentHistoryPage = Math.max(0, Math.min(paymentHistoryPage, pageCount - 1));
   list.replaceChildren();
-  paymentHistory.slice(paymentHistoryPage * paymentHistoryPageSize, (paymentHistoryPage + 1) * paymentHistoryPageSize).forEach((payment) => appendPaymentRow(list, payment));
+  paymentHistory.slice(paymentHistoryPage * detailPageSize, (paymentHistoryPage + 1) * detailPageSize).forEach((payment) => appendPaymentRow(list, payment));
   byId("#payment-history-previous").disabled = paymentHistoryPage === 0;
   byId("#payment-history-next").disabled = paymentHistoryPage >= pageCount - 1;
   const numbers = byId("#payment-history-page-numbers");
@@ -97,7 +99,6 @@ function renderPaymentHistoryDialog() {
 function openPaymentHistory(name, payments) {
   paymentHistory = payments.slice(); paymentHistoryPage = 0;
   byId("#payment-history-title").textContent = `Semua Pembayaran — ${name}`;
-  byId("#payment-history-summary").textContent = `${paymentHistory.length} pembayaran terverifikasi · 10 pembayaran per halaman`;
   renderPaymentHistoryDialog();
   const dialog = byId("#payment-history-dialog");
   if (!dialog.open) { try { dialog.showModal(); } catch { dialog.show(); } }
@@ -135,16 +136,16 @@ function openFinanceDetail(kind) {
 function renderFinanceDetailDialog() {
   const list = byId("#finance-detail-list");
   const pagination = byId("#finance-detail-pagination");
-  const pageCount = Math.max(1, Math.ceil(financeDetailEntries.length / paymentHistoryPageSize));
+  const pageCount = Math.max(1, Math.ceil(financeDetailEntries.length / detailPageSize));
   financeDetailPage = Math.max(0, Math.min(financeDetailPage, pageCount - 1));
   list.replaceChildren();
-  pagination.hidden = financeDetailEntries.length <= paymentHistoryPageSize;
+  pagination.hidden = financeDetailEntries.length <= detailPageSize;
   if (!financeDetailEntries.length) {
     const empty = document.createElement("p"); empty.className = "residents-empty"; empty.textContent = "Belum ada catatan keuangan yang dapat ditampilkan."; list.append(empty);
     return;
   }
   const fragment = document.createDocumentFragment();
-  financeDetailEntries.slice(financeDetailPage * paymentHistoryPageSize, (financeDetailPage + 1) * paymentHistoryPageSize).forEach((entry) => {
+  financeDetailEntries.slice(financeDetailPage * detailPageSize, (financeDetailPage + 1) * detailPageSize).forEach((entry) => {
     const row = document.createElement("article"); row.className = "public-finance-detail-row";
     const copy = document.createElement("div"); const title = document.createElement("strong"); title.textContent = entry.title;
     const meta = document.createElement("small"); meta.textContent = [entry.kind, entry.category, entry.entry_date && formatDate(entry.entry_date)].filter(Boolean).join(" · "); copy.append(title, meta);
