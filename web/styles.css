@@ -432,8 +432,8 @@ button.record-page-ellipsis:hover, button.record-page-ellipsis:focus-visible { c
 .residents-total { margin: 0 0 3px; color: var(--muted); font-family: var(--site-font-mono); font-size: calc((12px) * var(--site-font-scale, 1)); text-align: right; white-space: nowrap; }
 .residents-hint { max-width: 680px; margin: 20px 0; color: var(--muted); font-size: calc((15px) * var(--site-font-scale, 1)); line-height: 1.65; }
 .residents-toolbar { max-width: 620px; margin-bottom: 18px; }
-.residents-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.public-resident-card { display: grid; min-width: 0; gap: 12px; padding: 18px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-soft); }
+.residents-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.public-resident-card { display: grid; align-self: start; min-width: 0; gap: 12px; padding: 18px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-soft); }
 .public-resident-heading { display: flex; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .public-resident-identity { min-width: 0; }
 .public-resident-identity h3 { margin: 0; overflow-wrap: anywhere; color: var(--ink); font-size: calc((17px) * var(--site-font-scale, 1)); font-weight: 700; line-height: 1.3; }

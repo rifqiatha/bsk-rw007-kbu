@@ -24,14 +24,38 @@ function searchable(resident) {
   return [resident.full_name, `RT ${resident.rt}`, `RW ${resident.rw}`].filter(Boolean).join(" ").toLocaleLowerCase("id-ID");
 }
 
+function paymentsForPeriod(resident, period) {
+  const payments = Array.isArray(resident.payments) ? resident.payments : [];
+  return period === "all" ? payments : payments.filter((payment) => payment.period === period);
+}
+
+function populateSelect(select, values, label) {
+  const selected = select.value || "all";
+  select.replaceChildren();
+  const all = document.createElement("option"); all.value = "all"; all.textContent = "Semua bulan"; select.append(all);
+  values.forEach((value) => { const option = document.createElement("option"); option.value = value; option.textContent = label(value); select.append(option); });
+  select.value = values.includes(selected) || selected === "all" ? selected : "all";
+}
+
+function populateFilters() {
+  const periods = [...new Set(residents.flatMap((resident) => (resident.payments || []).map((payment) => payment.period)).filter(Boolean))].sort().reverse();
+  const expenseMonths = [...new Set(expenses.map((expense) => String(expense.entry_date || "").slice(0, 7)).filter((value) => /^\d{4}-\d{2}$/.test(value)))].sort().reverse();
+  populateSelect(byId("#contribution-period-filter"), periods, periodLabel);
+  populateSelect(byId("#expense-month-filter"), expenseMonths, periodLabel);
+}
+
 function render() {
   const list = byId("#residents-list");
   const empty = byId("#residents-empty");
   const pagination = byId("#residents-pagination");
   const query = byId("#residents-search").value.trim().toLocaleLowerCase("id-ID");
-  const filtered = residents.filter((resident) => searchable(resident).includes(query));
-  const paid = residents.filter((resident) => Number(resident.payment_count) > 0).length;
-  byId("#residents-total").textContent = `${residents.length} warga · ${paid} sudah membayar`;
+  const period = byId("#contribution-period-filter").value;
+  const status = byId("#contribution-status-filter").value;
+  const periodResidents = residents.map((resident) => ({ resident, payments: paymentsForPeriod(resident, period) }));
+  const paid = periodResidents.filter(({ payments }) => payments.length > 0).length;
+  const filtered = periodResidents.filter(({ resident, payments }) => searchable(resident).includes(query) && (status === "all" || (status === "paid" ? payments.length > 0 : payments.length === 0)));
+  const periodName = period === "all" ? "seluruh periode" : periodLabel(period);
+  byId("#residents-total").textContent = `${filtered.length} dari ${residents.length} warga · ${paid} sudah membayar (${periodName})`;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   page = Math.max(0, Math.min(page, pageCount - 1));
   list.replaceChildren();
@@ -41,7 +65,7 @@ function render() {
   byId("#residents-previous").disabled = page === 0;
   byId("#residents-next").disabled = page >= pageCount - 1;
   byId("#residents-page-status").textContent = filtered.length ? `Halaman ${page + 1} dari ${pageCount}` : "";
-  filtered.slice(page * pageSize, (page + 1) * pageSize).forEach((resident) => {
+  filtered.slice(page * pageSize, (page + 1) * pageSize).forEach(({ resident, payments: selectedPayments }) => {
     const card = document.createElement("article"); card.className = "public-resident-card";
     const heading = document.createElement("div"); heading.className = "public-resident-heading";
     const identity = document.createElement("div"); identity.className = "public-resident-identity";
@@ -49,19 +73,20 @@ function render() {
     const area = document.createElement("p"); area.textContent = [resident.rt && `RT ${String(resident.rt).padStart(3, "0")}`, resident.rw && `RW ${String(resident.rw).padStart(3, "0")}`].filter(Boolean).join(" / ") || "Wilayah belum tersedia";
     identity.append(name, area);
     const summary = document.createElement("div"); summary.className = "public-resident-summary";
-    const count = Number(resident.payment_count) || 0;
+    const count = selectedPayments.length;
     const times = document.createElement("strong"); times.textContent = `${count}×`;
     const label = document.createElement("span"); label.textContent = "pembayaran";
     summary.append(times, label); heading.append(identity, summary); card.append(heading);
     if (!count) {
       const status = document.createElement("p"); status.className = "public-resident-status is-empty"; status.textContent = "Belum ada pembayaran terverifikasi."; card.append(status);
     } else {
-      const status = document.createElement("p"); status.className = "public-resident-status"; status.textContent = `Total ${money.format(Number(resident.total_paid) || 0)} · Terakhir ${formatDate(resident.last_paid_at)}`;
+      const total = selectedPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+      const status = document.createElement("p"); status.className = "public-resident-status"; status.textContent = `Total ${money.format(total)} · Terakhir ${formatDate(selectedPayments[0].paid_at)}`;
       const details = document.createElement("details"); details.className = "public-payment-details";
-      const heading = document.createElement("summary"); heading.textContent = `Lihat ${count} riwayat pembayaran`;
-      const payments = document.createElement("ul"); payments.className = "public-payment-list";
-      (resident.payments || []).forEach((payment) => { const item = document.createElement("li"); const period = document.createElement("strong"); period.textContent = periodLabel(payment.period); const date = document.createElement("span"); date.textContent = formatDate(payment.paid_at); const amount = document.createElement("b"); amount.textContent = money.format(Number(payment.amount) || 0); item.append(period, date, amount); payments.append(item); });
-      details.append(heading, payments); card.append(status, details);
+      const heading = document.createElement("summary"); heading.textContent = `Lihat ${count} pembayaran`;
+      const paymentList = document.createElement("ul"); paymentList.className = "public-payment-list";
+      selectedPayments.forEach((payment) => { const item = document.createElement("li"); const paymentPeriod = document.createElement("strong"); paymentPeriod.textContent = periodLabel(payment.period); const date = document.createElement("span"); date.textContent = formatDate(payment.paid_at); const amount = document.createElement("b"); amount.textContent = money.format(Number(payment.amount) || 0); item.append(paymentPeriod, date, amount); paymentList.append(item); });
+      details.append(heading, paymentList); card.append(status, details);
     }
     list.append(card);
   });
@@ -71,17 +96,19 @@ function renderExpenses() {
   const list = byId("#expenses-list");
   const empty = byId("#expenses-empty");
   const pagination = byId("#expenses-pagination");
-  const pageCount = Math.max(1, Math.ceil(expenses.length / pageSize));
+  const month = byId("#expense-month-filter").value;
+  const filtered = expenses.filter((expense) => month === "all" || String(expense.entry_date || "").startsWith(month));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   expensePage = Math.max(0, Math.min(expensePage, pageCount - 1));
-  byId("#expenses-total").textContent = `${expenses.length} catatan pengeluaran BSK`;
+  byId("#expenses-total").textContent = `${filtered.length} catatan pengeluaran BSK${month === "all" ? "" : ` · ${periodLabel(month)}`}`;
   list.replaceChildren();
-  empty.hidden = expenses.length > 0;
-  empty.textContent = "Belum ada pengeluaran BSK yang dapat ditampilkan.";
-  pagination.hidden = expenses.length <= pageSize;
+  empty.hidden = filtered.length > 0;
+  empty.textContent = month === "all" ? "Belum ada pengeluaran BSK yang dapat ditampilkan." : "Tidak ada pengeluaran BSK pada bulan yang dipilih.";
+  pagination.hidden = filtered.length <= pageSize;
   byId("#expenses-previous").disabled = expensePage === 0;
   byId("#expenses-next").disabled = expensePage >= pageCount - 1;
-  byId("#expenses-page-status").textContent = expenses.length ? `Halaman ${expensePage + 1} dari ${pageCount}` : "";
-  expenses.slice(expensePage * pageSize, (expensePage + 1) * pageSize).forEach((expense) => {
+  byId("#expenses-page-status").textContent = filtered.length ? `Halaman ${expensePage + 1} dari ${pageCount}` : "";
+  filtered.slice(expensePage * pageSize, (expensePage + 1) * pageSize).forEach((expense) => {
     const card = document.createElement("article"); card.className = "public-expense-card";
     const copy = document.createElement("div");
     const title = document.createElement("h3"); title.textContent = expense.title || "Pengeluaran BSK";
@@ -117,7 +144,7 @@ async function load() {
     const finance = await expenseResponse.json();
     residents.splice(0, residents.length, ...(Array.isArray(contributions.residents) ? contributions.residents : []));
     expenses.splice(0, expenses.length, ...(Array.isArray(finance.expenses) ? finance.expenses : []));
-    render(); renderPublicFinanceSummary(finance.summary); renderExpenses();
+    populateFilters(); render(); renderPublicFinanceSummary(finance.summary); renderExpenses();
   } catch {
     byId("#residents-total").textContent = "Data belum dapat dimuat"; byId("#residents-empty").textContent = "Riwayat iuran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#residents-empty").hidden = false;
     byId("#expenses-total").textContent = "Data belum dapat dimuat"; byId("#expenses-empty").textContent = "Riwayat pengeluaran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#expenses-empty").hidden = false;
@@ -129,6 +156,9 @@ const savedTheme = localStorage.getItem("kifayah-theme"); setTheme(savedTheme ==
 byId("#theme-toggle").addEventListener("click", () => { const menu = byId("#theme-menu"); menu.hidden = !menu.hidden; byId("#theme-toggle").setAttribute("aria-expanded", String(!menu.hidden)); });
 document.querySelectorAll("[data-theme-choice]").forEach((button) => button.addEventListener("click", () => { setTheme(button.dataset.themeChoice); byId("#theme-menu").hidden = true; byId("#theme-toggle").setAttribute("aria-expanded", "false"); }));
 byId("#residents-search").addEventListener("input", () => { page = 0; render(); });
+byId("#contribution-period-filter").addEventListener("change", () => { page = 0; render(); });
+byId("#contribution-status-filter").addEventListener("change", () => { page = 0; render(); });
+byId("#expense-month-filter").addEventListener("change", () => { expensePage = 0; renderExpenses(); });
 byId("#residents-previous").addEventListener("click", () => { page = Math.max(0, page - 1); render(); });
 byId("#residents-next").addEventListener("click", () => { page += 1; render(); });
 byId("#expenses-previous").addEventListener("click", () => { expensePage = Math.max(0, expensePage - 1); renderExpenses(); });

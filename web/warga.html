@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all';this.onload=null;">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=finance-summary-r1">
-  <link rel="stylesheet" href="/warga.min.css?v=2026-W50&amp;asset=finance-summary-r1">
-  <script src="/warga.min.js?v=2026-W50&amp;asset=finance-summary-r1" defer></script>
+  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-filter-r1">
+  <link rel="stylesheet" href="/warga.min.css?v=2026-W50&amp;asset=warga-filter-r1">
+  <script src="/warga.min.js?v=2026-W50&amp;asset=warga-filter-r1" defer></script>
 </head>
 <body class="warga-page">
   <header class="topbar">
@@ -49,10 +49,12 @@
         <button id="tab-expenses" type="button" role="tab" aria-controls="panel-expenses" aria-selected="false">Pengeluaran BSK</button>
       </div>
       <div id="panel-contributions" role="tabpanel" aria-labelledby="tab-contributions">
-      <div class="warga-directory-head">
-        <p id="residents-total" aria-live="polite">Memuat data warga…</p>
-        <label class="search-box" for="residents-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input id="residents-search" type="search" autocomplete="off" placeholder="Cari nama atau RT/RW"></label>
-      </div>
+        <div class="warga-directory-head"><div><p class="warga-section-kicker">Status iuran warga</p><p id="residents-total" aria-live="polite">Memuat data warga…</p></div></div>
+        <div class="warga-filter-bar" aria-label="Filter riwayat iuran">
+          <label class="warga-filter-field">Bulan iuran<select id="contribution-period-filter"><option value="all">Semua bulan</option></select></label>
+          <label class="warga-filter-field">Status pembayaran<select id="contribution-status-filter"><option value="all">Semua warga</option><option value="paid">Sudah membayar</option><option value="unpaid">Belum membayar</option></select></label>
+          <label class="search-box" for="residents-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input id="residents-search" type="search" autocomplete="off" placeholder="Cari nama atau RT/RW"></label>
+        </div>
       <div id="residents-list" class="residents-list" aria-live="polite"></div>
       <p id="residents-empty" class="residents-empty" hidden></p>
       <nav id="residents-pagination" class="residents-pagination" aria-label="Halaman daftar warga" hidden>
@@ -66,7 +68,8 @@
           <article><span>Total pengeluaran</span><strong id="public-finance-expense">Rp0</strong><small>Akumulasi dana keluar</small></article>
         </div>
         <div class="warga-directory-head">
-          <p id="expenses-total" aria-live="polite">Memuat riwayat pengeluaran…</p>
+          <div><p class="warga-section-kicker">Transparansi pengeluaran</p><p id="expenses-total" aria-live="polite">Memuat riwayat pengeluaran…</p></div>
+          <label class="warga-filter-field">Bulan pengeluaran<select id="expense-month-filter"><option value="all">Semua bulan</option></select></label>
         </div>
         <div id="expenses-list" class="expenses-list" aria-live="polite"></div>
         <p id="expenses-empty" class="residents-empty" hidden></p>
