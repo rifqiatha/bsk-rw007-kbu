@@ -4470,17 +4470,17 @@ async function openContributionDetail(period, title) {
     if (!data.payments.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 7;
+      cell.colSpan = 6;
       cell.textContent = "Belum ada setoran pada periode ini.";
       row.append(cell);
       body.append(row);
       return;
     }
-    data.payments.forEach((payment, index) => {
+    data.payments.forEach((payment) => {
       const row = document.createElement("tr");
       const area = [payment.rt ? `RT ${String(payment.rt).padStart(3, "0")}` : "",
                     payment.rw ? `RW ${String(payment.rw).padStart(3, "0")}` : ""].filter(Boolean).join(" / ");
-      for (const value of [String(index + 1), payment.full_name || "-", area || "-",
+      for (const value of [payment.full_name || "-", area || "-",
                            payment.paid_at || "-", rupiah.format(payment.amount), payment.note || "-"]) {
         const cell = document.createElement("td");
         cell.textContent = value;

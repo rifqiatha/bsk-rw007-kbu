@@ -1152,10 +1152,17 @@ dialog.print-preview-panel { position: fixed; top: 50%; left: 50%; margin: 0; tr
 .family-table tr:nth-child(odd) { background: transparent; }
 #family-dialog { width: min(1000px, calc(100% - 40px)); }
 .family-table th, .family-table td { white-space: nowrap; }
+.finance-contribution-table { min-width: 760px; table-layout: fixed; }
+.finance-contribution-table .finance-col-name { width: 19%; }
+.finance-contribution-table .finance-col-area { width: 18%; }
+.finance-contribution-table .finance-col-date { width: 16%; }
+.finance-contribution-table .finance-col-amount { width: 14%; }
+.finance-contribution-table .finance-col-note { width: 20%; }
+.finance-contribution-table .finance-col-action { width: 13%; }
 .finance-contribution-table th:last-child,
-.finance-contribution-table td:last-child { width: 1%; white-space: nowrap; text-align: right; }
-.finance-contribution-action-cell { vertical-align: middle !important; }
-.finance-contribution-remove { min-height: 32px; padding: 5px 10px; border: var(--tp-bw) solid color-mix(in srgb, var(--rust) 40%, var(--line)); border-radius: var(--radius-pill); color: var(--rust); background: var(--surface); font-weight: 650; text-decoration: none; }
+.finance-contribution-table td:last-child { white-space: nowrap; text-align: center; }
+.finance-contribution-action-cell { vertical-align: middle !important; padding: 10px !important; }
+.finance-contribution-remove { display: inline-flex; width: min(100%, 88px); min-height: 34px; align-items: center; justify-content: center; padding: 5px 10px; border: var(--tp-bw) solid color-mix(in srgb, var(--rust) 40%, var(--line)); border-radius: var(--radius-pill); color: var(--rust); background: var(--surface); font-weight: 650; text-decoration: none; white-space: nowrap; }
 .finance-contribution-remove:hover:not(:disabled), .finance-contribution-remove:focus-visible { border-color: var(--rust); background: color-mix(in srgb, var(--rust) 8%, var(--surface)); text-decoration: none; outline: none; }
 .finance-contribution-remove:disabled { cursor: wait; opacity: .65; }
 .contribution-payment-actions { display: flex; align-items: center; gap: 8px; }
