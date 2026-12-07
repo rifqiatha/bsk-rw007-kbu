@@ -4470,7 +4470,7 @@ async function openContributionDetail(period, title) {
     if (!data.payments.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 6;
+      cell.colSpan = 7;
       cell.textContent = "Belum ada setoran pada periode ini.";
       row.append(cell);
       body.append(row);
@@ -4486,6 +4486,33 @@ async function openContributionDetail(period, title) {
         cell.textContent = value;
         row.append(cell);
       }
+      const actionCell = document.createElement("td");
+      actionCell.className = "finance-contribution-action-cell";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "text-button finance-contribution-remove";
+      remove.textContent = "Hapus";
+      remove.setAttribute("aria-label", `Hapus setoran ${payment.full_name || "warga"}`);
+      remove.addEventListener("click", async () => {
+        const name = payment.full_name || "warga ini";
+        const amount = rupiah.format(payment.amount);
+        if (!window.confirm(`Hapus setoran ${name} sebesar ${amount}? Hanya setoran ini yang akan dihapus.`)) return;
+        remove.disabled = true;
+        remove.textContent = "Menghapus…";
+        try {
+          await request(`/api/admin/contribution-payments/${payment.id}`, { method: "DELETE" });
+          // Penghapusan menyinkronkan pemasukan otomatis. Muat ulang kedua
+          // tampilan agar total dan daftar periode langsung sama.
+          await loadAdminFinance();
+          await openContributionDetail(period, title);
+        } catch (error) {
+          remove.disabled = false;
+          remove.textContent = "Hapus";
+          summary.textContent = error.message;
+        }
+      });
+      actionCell.append(remove);
+      row.append(actionCell);
       body.append(row);
     });
   } catch (error) {

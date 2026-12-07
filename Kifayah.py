@@ -55,7 +55,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-finance-details"
+APP_BUILD = "2026-W50-finance-delete"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3318,10 +3318,12 @@ class KifayahHandler(BaseHTTPRequestHandler):
 				self.send_json(400, {"error": "Pilih periode iuran yang valid."})
 				return
 			with connect_database() as connection:
+				# Hanya setoran terverifikasi yang membentuk pemasukan otomatis.
+				# Filter ini membuat rincian dan total keuangan selalu konsisten.
 				rows = connection.execute(
 					"SELECT p.id, p.amount, p.paid_at, p.note, r.full_name, r.rt, r.rw "
 					"FROM contribution_payments p JOIN contribution_residents r ON r.id = p.resident_id "
-					"WHERE p.period = ? ORDER BY r.full_name COLLATE NOCASE",
+					"WHERE p.period = ? AND p.status = 'Terverifikasi' ORDER BY r.full_name COLLATE NOCASE",
 					(period,),
 				).fetchall()
 			entries = [dict(row) for row in rows]
