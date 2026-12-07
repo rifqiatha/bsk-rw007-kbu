@@ -55,7 +55,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W44"
+APP_BUILD = "2026-W50-warga"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3164,6 +3164,44 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			# agar skrip lama tidak gagal, tetapi selalu mengembalikan daftar kosong.
 			self.send_json(200, {"records": [], "admin": False})
 			return
+		if path == "/api/public/contribution-history":
+			# Endpoint publik ini sengaja memakai daftar kolom positif (allow-list),
+			# bukan SELECT r.*. Dengan begitu NIK, nomor KK, alamat, nomor telepon,
+			# bukti bayar, catatan internal, dan ID transaksi tidak dapat bocor bila
+			# skema tabel warga berkembang di kemudian hari.
+			with connect_database() as connection:
+				rows = connection.execute(
+					"SELECT r.id AS resident_id, r.full_name, r.rt, r.rw, p.period, p.amount, p.paid_at "
+					"FROM contribution_residents r "
+					"LEFT JOIN contribution_payments p ON p.resident_id = r.id AND p.status = 'Terverifikasi' "
+					"WHERE r.active = 1 "
+					"ORDER BY r.full_name COLLATE NOCASE, p.paid_at DESC, p.id DESC"
+				).fetchall()
+			by_resident = {}
+			for row in rows:
+				# resident_id hanya dipakai sebagai kunci pengelompokan di server;
+				# nilainya tidak pernah dimasukkan ke respons publik.
+				key = row["resident_id"]
+				resident = by_resident.setdefault(key, {
+					"full_name": row["full_name"],
+					"rt": str(int(row["rt"])) if str(row["rt"] or "").isdigit() else "",
+					"rw": str(int(row["rw"])) if str(row["rw"] or "").isdigit() else "",
+					"payment_count": 0,
+					"total_paid": 0,
+					"last_paid_at": "",
+					"payments": [],
+				})
+				# Baris LEFT JOIN tanpa setoran tetap dikirim sebagai warga dengan
+				# hitungan 0; tidak ada data pembayaran kosong yang ditampilkan.
+				if row["period"]:
+					resident["payment_count"] += 1
+					resident["total_paid"] += row["amount"]
+					resident["last_paid_at"] = resident["last_paid_at"] or row["paid_at"]
+					resident["payments"].append({
+						"period": row["period"], "amount": row["amount"], "paid_at": row["paid_at"],
+					})
+			self.send_json(200, {"residents": list(by_resident.values())})
+			return
 		if path == "/api/contacts":
 			with connect_database() as connection:
 				rows = connection.execute(
@@ -4843,7 +4881,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		if path == "/maintenance.html":
 			self.send_error(404)
 			return
-		if path in ("/", "/admin", "/home", "/berita", "/kontak", "/daftar-warga") or re.fullmatch(r"/berita/[^/]+/?", path):
+		if path in ("/", "/admin", "/home", "/warga", "/berita", "/kontak", "/daftar-warga") or re.fullmatch(r"/berita/[^/]+/?", path):
 			path = "/index.html"
 		relative = unquote(path).lstrip("/")
 		relative = self.resolve_stale_minified(relative)

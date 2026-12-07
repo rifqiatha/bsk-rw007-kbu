@@ -187,6 +187,7 @@ clearAdminTaskFragment();
 
 const publicSectionPaths = {
   "intro-section": "/home",
+  "residents-section": "/warga",
   "news-section": "/berita",
   "contacts-section": "/kontak",
 };
@@ -208,6 +209,7 @@ function restorePublicRoute() {
   if (/^\/berita\/[^/]+\/?$/.test(window.location.pathname) || (window.location.hash && newsArticleFromLocation())) return;
   const legacySection = {
     "intro-section": "intro-section",
+    "residents-section": "residents-section",
     "news-section": "news-section",
     "contacts-section": "contacts-section",
   }[decodeURIComponent(window.location.hash.slice(1)).toLowerCase()];
@@ -1474,6 +1476,148 @@ async function loadContacts() {
   }
 }
 
+/* WARGA: ringkasan iuran publik. Endpoint hanya mengirim kolom yang aman
+   ditampilkan; JavaScript ini tidak menerima NIK, nomor KK, alamat, bukti,
+   catatan, atau nomor struk sehingga data tersebut tidak mungkin muncul di UI. */
+let publicContributionResidents = [];
+let publicContributionSignature = "";
+let publicContributionPage = 0;
+const PUBLIC_CONTRIBUTION_PAGE_SIZE = 24;
+const publicContributionMoney = new Intl.NumberFormat("id-ID", {
+  style: "currency", currency: "IDR", maximumFractionDigits: 0,
+});
+
+function publicContributionPeriodLabel(period) {
+  const value = String(period || "");
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return "Periode tidak tersedia";
+  const [year, month] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" })
+    .format(new Date(year, month - 1, 1));
+}
+
+function publicContributionSearchText(resident) {
+  return [resident.full_name, `RT ${resident.rt}`, `RW ${resident.rw}`]
+    .filter(Boolean).join(" ").toLocaleLowerCase("id-ID");
+}
+
+function renderPublicContributionHistory() {
+  const list = document.querySelector("#residents-list");
+  const empty = document.querySelector("#residents-empty");
+  const total = document.querySelector("#residents-total");
+  const pagination = document.querySelector("#residents-pagination");
+  const previous = document.querySelector("#residents-previous");
+  const next = document.querySelector("#residents-next");
+  const pageStatus = document.querySelector("#residents-page-status");
+  if (!list || !empty || !total || !pagination || !previous || !next || !pageStatus) return;
+  const query = document.querySelector("#residents-search")?.value.trim().toLocaleLowerCase("id-ID") || "";
+  const residents = publicContributionResidents.filter((resident) => publicContributionSearchText(resident).includes(query));
+  const paidResidents = publicContributionResidents.filter((resident) => Number(resident.payment_count) > 0).length;
+  total.textContent = `${publicContributionResidents.length} warga · ${paidResidents} sudah membayar`;
+  list.replaceChildren();
+  empty.hidden = residents.length !== 0;
+  empty.textContent = query
+    ? "Tidak ada warga yang sesuai dengan pencarian."
+    : "Belum ada warga yang dapat ditampilkan.";
+  const pageCount = Math.max(1, Math.ceil(residents.length / PUBLIC_CONTRIBUTION_PAGE_SIZE));
+  publicContributionPage = Math.min(publicContributionPage, pageCount - 1);
+  const pageStart = publicContributionPage * PUBLIC_CONTRIBUTION_PAGE_SIZE;
+  pagination.hidden = residents.length <= PUBLIC_CONTRIBUTION_PAGE_SIZE;
+  previous.disabled = publicContributionPage === 0;
+  next.disabled = publicContributionPage >= pageCount - 1;
+  pageStatus.textContent = residents.length
+    ? `Halaman ${publicContributionPage + 1} dari ${pageCount}`
+    : "";
+  residents.slice(pageStart, pageStart + PUBLIC_CONTRIBUTION_PAGE_SIZE).forEach((resident) => {
+    const card = document.createElement("article");
+    card.className = "public-resident-card";
+    const heading = document.createElement("div");
+    heading.className = "public-resident-heading";
+    const identity = document.createElement("div");
+    identity.className = "public-resident-identity";
+    const name = document.createElement("h3");
+    name.textContent = resident.full_name || "Nama warga belum tersedia";
+    const area = document.createElement("p");
+    area.textContent = [resident.rt && `RT ${String(resident.rt).padStart(3, "0")}`, resident.rw && `RW ${String(resident.rw).padStart(3, "0")}`].filter(Boolean).join(" / ") || "Wilayah belum tersedia";
+    identity.append(name, area);
+    const summary = document.createElement("div");
+    summary.className = "public-resident-summary";
+    const count = document.createElement("strong");
+    const paymentCount = Number(resident.payment_count) || 0;
+    count.textContent = `${paymentCount}×`;
+    const countLabel = document.createElement("span");
+    countLabel.textContent = paymentCount === 1 ? "pembayaran" : "pembayaran";
+    summary.append(count, countLabel);
+    heading.append(identity, summary);
+    card.append(heading);
+
+    if (!paymentCount) {
+      const status = document.createElement("p");
+      status.className = "public-resident-status is-empty";
+      status.textContent = "Belum ada pembayaran terverifikasi.";
+      card.append(status);
+    } else {
+      const metadata = document.createElement("p");
+      metadata.className = "public-resident-status";
+      metadata.textContent = `Total ${publicContributionMoney.format(Number(resident.total_paid) || 0)} · Terakhir ${formatDate(resident.last_paid_at)}`;
+      const details = document.createElement("details");
+      details.className = "public-payment-details";
+      const detailsSummary = document.createElement("summary");
+      detailsSummary.textContent = `Lihat ${paymentCount} riwayat pembayaran`;
+      const payments = document.createElement("ul");
+      payments.className = "public-payment-list";
+      (resident.payments || []).forEach((payment) => {
+        const item = document.createElement("li");
+        const period = document.createElement("strong");
+        period.textContent = publicContributionPeriodLabel(payment.period);
+        const date = document.createElement("span");
+        date.textContent = formatDate(payment.paid_at);
+        const amount = document.createElement("b");
+        amount.textContent = publicContributionMoney.format(Number(payment.amount) || 0);
+        item.append(period, date, amount);
+        payments.append(item);
+      });
+      details.append(detailsSummary, payments);
+      card.append(metadata, details);
+    }
+    list.append(card);
+  });
+}
+
+async function loadPublicContributionHistory() {
+  if (isAdminPage) return false;
+  try {
+    const payload = await request("/api/public/contribution-history");
+    const residents = Array.isArray(payload.residents) ? payload.residents : [];
+    const signature = JSON.stringify(residents);
+    if (signature !== publicContributionSignature) {
+      publicContributionSignature = signature;
+      publicContributionResidents = residents;
+    }
+    renderPublicContributionHistory();
+    restorePublicRoute();
+    return true;
+  } catch {
+    publicContributionResidents = [];
+    renderPublicContributionHistory();
+    return false;
+  }
+}
+
+document.querySelector("#residents-search")?.addEventListener("input", () => {
+  publicContributionPage = 0;
+  renderPublicContributionHistory();
+});
+document.querySelector("#residents-previous")?.addEventListener("click", () => {
+  publicContributionPage = Math.max(0, publicContributionPage - 1);
+  renderPublicContributionHistory();
+});
+document.querySelector("#residents-next")?.addEventListener("click", () => {
+  const query = document.querySelector("#residents-search")?.value.trim().toLocaleLowerCase("id-ID") || "";
+  const count = publicContributionResidents.filter((resident) => publicContributionSearchText(resident).includes(query)).length;
+  publicContributionPage = Math.max(0, Math.min(Math.ceil(count / PUBLIC_CONTRIBUTION_PAGE_SIZE) - 1, publicContributionPage + 1));
+  renderPublicContributionHistory();
+});
+
 /* SCROLL-SPY: menentukan section yang sedang dibaca lalu menyelaraskan
    tautan navigasi dan URL. Section aktif dibaca dari posisi semua section
    saat ini, bukan dari entries satu callback IntersectionObserver, karena
@@ -2406,6 +2550,7 @@ async function refreshRecords(forceRender = false) {
     const recordsUrl = isAdmin ? "/api/admin/records" : "/api/records";
     const [payload] = await Promise.all([
       request(recordsUrl), loadSettings(), loadNews(), loadContacts(),
+      ...(isAdmin ? [] : [loadPublicContributionHistory()]),
     ]);
     const recordsChanged = forceRender || payload !== lastRecordsPayload;
     if (recordsChanged) {
