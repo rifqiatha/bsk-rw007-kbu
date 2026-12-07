@@ -10,6 +10,21 @@ let paymentHistoryPage = 0;
 const money = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const byId = (id) => document.querySelector(id);
 
+// Halaman Warga memakai skrip sendiri, sehingga status header saat scroll
+// perlu diperbarui di sini juga agar perilakunya identik dengan Beranda.
+const siteHeader = document.querySelector(".topbar");
+if (siteHeader) {
+  let headerScrollFrame = 0;
+  const updateHeaderScrollState = () => {
+    siteHeader.toggleAttribute("data-scrolled", window.scrollY >= 50);
+    headerScrollFrame = 0;
+  };
+  updateHeaderScrollState();
+  window.addEventListener("scroll", () => {
+    if (!headerScrollFrame) headerScrollFrame = window.requestAnimationFrame(updateHeaderScrollState);
+  }, { passive: true });
+}
+
 function formatDate(value) {
   const raw = String(value || "").trim();
   if (!raw) return "-";

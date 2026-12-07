@@ -3,7 +3,9 @@ body.warga-page { min-height: 100vh; background: var(--canvas); }
    dua section berurutan dalam halaman khusus, jadi override ini mencegah
    celah kosong besar sebelum daftar. */
 .warga-page main > section { min-height: 0; scroll-margin-top: 0; }
-.warga-page .topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(14px); }
+/* Header Warga mengikuti status scroll yang sama dengan Beranda. Jangan beri
+   latar permanen di sini: aturan global .topbar[data-scrolled] yang mengatur
+   panel solid/transparan agar konten tidak tampak menembus navbar saat digulir. */
 .warga-page .section-navigation a { min-width: auto; }
 .warga-page .section-navigation a[aria-current="page"] { color: var(--on-action); background: var(--action); }
 .warga-main { max-width: 1180px; margin: 0 auto; padding: clamp(34px, 6vw, 72px) 32px 44px; }
