@@ -28,6 +28,15 @@ body.warga-page { min-height: 100vh; background: var(--canvas); }
 .warga-page .residents-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .warga-page .public-resident-card { align-self: start; background: var(--surface); }
 .warga-page .residents-pagination { margin-bottom: 0; }
+.public-payment-all-button { justify-self: start; margin-top: 8px; padding: 7px 0; color: var(--green); font-size: calc((12px) * var(--site-font-scale, 1)); }
+.public-payment-dialog { width: min(620px, calc(100% - 30px)); }
+.public-payment-dialog .dialog-top { align-items: flex-start; }
+.public-payment-dialog .dialog-top h2 { max-width: 440px; overflow-wrap: anywhere; }
+.public-payment-modal-list { margin-top: 4px; }
+.payment-history-pagination { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: var(--tp-bw) solid var(--line); }
+.payment-history-pagination .action-button { min-width: 112px; min-height: 40px; padding: 0 14px; border-radius: var(--radius-pill); }
+.payment-history-pagination .action-button:disabled { cursor: default; opacity: .45; }
+@media (max-width: 520px) { .payment-history-pagination { grid-template-columns: 1fr 1fr; } .payment-history-pagination .record-page-numbers { grid-column: 1 / -1; grid-row: 1; } .payment-history-pagination .action-button { min-width: 0; } }
 .public-finance-summary { display: grid; grid-template-columns: 1.25fr repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 22px; }
 .public-finance-summary article { display: grid; gap: 7px; min-width: 0; padding: 16px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
 .public-finance-summary span, .public-finance-summary small { color: var(--muted); font-size: calc((12px) * var(--site-font-scale, 1)); }

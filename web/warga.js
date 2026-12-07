@@ -3,6 +3,10 @@ const expenses = [];
 let page = 0;
 let expensePage = 0;
 const pageSize = 24;
+const inlinePaymentLimit = 3;
+const paymentHistoryPageSize = 10;
+let paymentHistory = [];
+let paymentHistoryPage = 0;
 const money = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const byId = (id) => document.querySelector(id);
 
@@ -44,6 +48,41 @@ function populateFilters() {
   populateSelect(byId("#expense-month-filter"), expenseMonths, periodLabel);
 }
 
+function appendPaymentRow(list, payment) {
+  const item = document.createElement("li");
+  const paymentPeriod = document.createElement("strong"); paymentPeriod.textContent = periodLabel(payment.period);
+  const date = document.createElement("span"); date.textContent = formatDate(payment.paid_at);
+  const amount = document.createElement("b"); amount.textContent = money.format(Number(payment.amount) || 0);
+  item.append(paymentPeriod, date, amount); list.append(item);
+}
+
+function renderPaymentHistoryDialog() {
+  const list = byId("#payment-history-list");
+  const pageCount = Math.max(1, Math.ceil(paymentHistory.length / paymentHistoryPageSize));
+  paymentHistoryPage = Math.max(0, Math.min(paymentHistoryPage, pageCount - 1));
+  list.replaceChildren();
+  paymentHistory.slice(paymentHistoryPage * paymentHistoryPageSize, (paymentHistoryPage + 1) * paymentHistoryPageSize).forEach((payment) => appendPaymentRow(list, payment));
+  byId("#payment-history-previous").disabled = paymentHistoryPage === 0;
+  byId("#payment-history-next").disabled = paymentHistoryPage >= pageCount - 1;
+  const numbers = byId("#payment-history-page-numbers");
+  numbers.replaceChildren();
+  const visiblePages = new Set([0, pageCount - 1, paymentHistoryPage - 1, paymentHistoryPage, paymentHistoryPage + 1]);
+  [...visiblePages].filter((value) => value >= 0 && value < pageCount).sort((a, b) => a - b).forEach((value, index, values) => {
+    if (index && value - values[index - 1] > 1) { const dots = document.createElement("span"); dots.className = "record-page-ellipsis"; dots.textContent = "…"; numbers.append(dots); }
+    const button = document.createElement("button"); button.type = "button"; button.className = "record-page-number"; button.textContent = String(value + 1); button.setAttribute("aria-label", `Halaman ${value + 1}`); button.setAttribute("aria-current", String(value === paymentHistoryPage));
+    button.addEventListener("click", () => { paymentHistoryPage = value; renderPaymentHistoryDialog(); }); numbers.append(button);
+  });
+}
+
+function openPaymentHistory(name, payments) {
+  paymentHistory = payments.slice(); paymentHistoryPage = 0;
+  byId("#payment-history-title").textContent = `Semua Pembayaran — ${name}`;
+  byId("#payment-history-summary").textContent = `${paymentHistory.length} pembayaran terverifikasi · 10 pembayaran per halaman`;
+  renderPaymentHistoryDialog();
+  const dialog = byId("#payment-history-dialog");
+  if (!dialog.open) { try { dialog.showModal(); } catch { dialog.show(); } }
+}
+
 function render() {
   const list = byId("#residents-list");
   const empty = byId("#residents-empty");
@@ -83,10 +122,15 @@ function render() {
       const total = selectedPayments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
       const status = document.createElement("p"); status.className = "public-resident-status"; status.textContent = `Total ${money.format(total)} · Terakhir ${formatDate(selectedPayments[0].paid_at)}`;
       const details = document.createElement("details"); details.className = "public-payment-details";
-      const heading = document.createElement("summary"); heading.textContent = `Lihat ${count} pembayaran`;
+      const heading = document.createElement("summary"); heading.textContent = `Lihat ${Math.min(count, inlinePaymentLimit)} pembayaran terakhir`;
       const paymentList = document.createElement("ul"); paymentList.className = "public-payment-list";
-      selectedPayments.forEach((payment) => { const item = document.createElement("li"); const paymentPeriod = document.createElement("strong"); paymentPeriod.textContent = periodLabel(payment.period); const date = document.createElement("span"); date.textContent = formatDate(payment.paid_at); const amount = document.createElement("b"); amount.textContent = money.format(Number(payment.amount) || 0); item.append(paymentPeriod, date, amount); paymentList.append(item); });
-      details.append(heading, paymentList); card.append(status, details);
+      selectedPayments.slice(0, inlinePaymentLimit).forEach((payment) => appendPaymentRow(paymentList, payment));
+      details.append(heading, paymentList);
+      if (count > inlinePaymentLimit) {
+        const all = document.createElement("button"); all.type = "button"; all.className = "text-button public-payment-all-button"; all.textContent = `Cek Semua Pembayaran (${count})`;
+        all.addEventListener("click", () => openPaymentHistory(resident.full_name || "Warga", selectedPayments)); details.append(all);
+      }
+      card.append(status, details);
     }
     list.append(card);
   });
@@ -159,6 +203,9 @@ byId("#residents-search").addEventListener("input", () => { page = 0; render(); 
 byId("#contribution-period-filter").addEventListener("change", () => { page = 0; render(); });
 byId("#contribution-status-filter").addEventListener("change", () => { page = 0; render(); });
 byId("#expense-month-filter").addEventListener("change", () => { expensePage = 0; renderExpenses(); });
+byId("#payment-history-close").addEventListener("click", () => byId("#payment-history-dialog").close());
+byId("#payment-history-previous").addEventListener("click", () => { paymentHistoryPage = Math.max(0, paymentHistoryPage - 1); renderPaymentHistoryDialog(); });
+byId("#payment-history-next").addEventListener("click", () => { paymentHistoryPage += 1; renderPaymentHistoryDialog(); });
 byId("#residents-previous").addEventListener("click", () => { page = Math.max(0, page - 1); render(); });
 byId("#residents-next").addEventListener("click", () => { page += 1; render(); });
 byId("#expenses-previous").addEventListener("click", () => { expensePage = Math.max(0, expensePage - 1); renderExpenses(); });
