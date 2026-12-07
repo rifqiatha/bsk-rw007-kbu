@@ -21,7 +21,9 @@ body.warga-page { min-height: 100vh; background: var(--canvas); }
 .warga-section-kicker { margin: 0 0 5px; color: var(--muted); font-size: calc((11px) * var(--site-font-scale, 1)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .warga-filter-bar { display: grid; grid-template-columns: minmax(145px, .42fr) minmax(170px, .5fr) minmax(220px, 1fr); gap: 10px; align-items: end; margin: 0 0 20px; padding: 12px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
 .warga-filter-field { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: calc((12px) * var(--site-font-scale, 1)); font-weight: 650; }
-.warga-filter-field select { min-width: 0; width: 100%; }
+.warga-filter-field select { width: 100%; min-width: 0; min-height: 44px; padding: 0 42px 0 14px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-pill); outline: 0; color: var(--ink); background-color: var(--surface-soft); background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 19px) 19px, calc(100% - 14px) 19px; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat; cursor: pointer; font: inherit; font-size: calc((13px) * var(--site-font-scale, 1)); font-weight: 500; line-height: 1; appearance: none; -webkit-appearance: none; transition: border-color var(--tp-dur) var(--tp-ease), box-shadow var(--tp-dur) var(--tp-ease), background-color var(--tp-dur) var(--tp-ease); }
+.warga-filter-field select:hover { border-color: var(--green); background-color: var(--surface); }
+.warga-filter-field select:focus-visible { border-color: var(--green); background-color: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 16%, transparent); }
 .warga-filter-bar .search-box { width: 100%; max-width: none; min-height: 43px; }
 .warga-page .residents-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 .warga-page .public-resident-card { align-self: start; background: var(--surface); }
