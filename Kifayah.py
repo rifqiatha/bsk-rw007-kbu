@@ -55,7 +55,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-warga-mobile-nav"
+APP_BUILD = "2026-W50-finance-details"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3229,12 +3229,20 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			# Deskripsi bebas, sumber, RT/RW, dan ID internal tidak dikirim agar
 			# catatan operasional tidak berubah menjadi saluran data pribadi.
 			with connect_database() as connection:
-				rows = connection.execute(
+				expense_rows = connection.execute(
 					"SELECT entry_date, title, expense, category FROM finance_entries "
 					"WHERE expense > 0 ORDER BY entry_date DESC, id DESC"
 				).fetchall()
+				income_rows = connection.execute(
+					"SELECT entry_date, title, income, category FROM finance_entries "
+					"WHERE income > 0 ORDER BY entry_date DESC, id DESC"
+				).fetchall()
 				summary = finance_summary(connection)
-			self.send_json(200, {"expenses": [dict(row) for row in rows], "summary": summary})
+			self.send_json(200, {
+				"expenses": [dict(row) for row in expense_rows],
+				"incomes": [dict(row) for row in income_rows],
+				"summary": summary,
+			})
 			return
 		if path == "/api/contacts":
 			with connect_database() as connection:

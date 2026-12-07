@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all';this.onload=null;">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-mobile-r1">
-  <link rel="stylesheet" href="/warga.min.css?v=2026-W50&amp;asset=warga-mobile-r1">
-  <script src="/warga.min.js?v=2026-W50&amp;asset=warga-mobile-r1" defer></script>
+  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=finance-details-r1">
+  <link rel="stylesheet" href="/warga.min.css?v=2026-W50&amp;asset=finance-details-r1">
+  <script src="/warga.min.js?v=2026-W50&amp;asset=finance-details-r1" defer></script>
 </head>
 <body class="warga-page">
   <header class="topbar">
@@ -75,9 +75,9 @@
       </div>
       <div id="panel-expenses" role="tabpanel" aria-labelledby="tab-expenses" hidden>
         <div class="public-finance-summary" aria-label="Ringkasan keuangan BSK">
-          <article class="public-finance-balance"><span>Dana BSK saat ini</span><strong id="public-finance-balance">Rp0</strong><small>Saldo program BSK</small></article>
-          <article><span>Total pemasukan</span><strong id="public-finance-income">Rp0</strong><small>Akumulasi dana masuk</small></article>
-          <article><span>Total pengeluaran</span><strong id="public-finance-expense">Rp0</strong><small>Akumulasi dana keluar</small></article>
+          <button class="public-finance-card" type="button" data-finance-detail="balance" aria-haspopup="dialog"><span>Dana BSK saat ini</span><strong id="public-finance-balance">Rp0</strong><small>Ketuk untuk lihat rincian</small></button>
+          <button class="public-finance-card" type="button" data-finance-detail="income" aria-haspopup="dialog"><span>Total pemasukan</span><strong id="public-finance-income">Rp0</strong><small>Ketuk untuk lihat rincian</small></button>
+          <button class="public-finance-card" type="button" data-finance-detail="expense" aria-haspopup="dialog"><span>Total pengeluaran</span><strong id="public-finance-expense">Rp0</strong><small>Ketuk untuk lihat rincian</small></button>
         </div>
         <div class="warga-directory-head">
           <div><p class="warga-section-kicker">Transparansi pengeluaran</p><p id="expenses-total" aria-live="polite">Memuat riwayat pengeluaran…</p></div>
@@ -101,6 +101,18 @@
       <button id="payment-history-previous" class="action-button" type="button">Sebelumnya</button>
       <div id="payment-history-page-numbers" class="record-page-numbers" aria-label="Nomor halaman riwayat pembayaran"></div>
       <button id="payment-history-next" class="action-button" type="button">Berikutnya</button>
+    </nav>
+  </dialog>
+  <dialog id="finance-detail-dialog" class="dialog public-finance-dialog" aria-labelledby="finance-detail-title">
+    <div class="dialog-top">
+      <div><p class="eyebrow">Transparansi Keuangan</p><h2 id="finance-detail-title">Rincian Keuangan BSK</h2><p id="finance-detail-summary" class="form-hint"></p></div>
+      <button id="finance-detail-close" class="icon-button" type="button" aria-label="Tutup rincian keuangan" title="Tutup">×</button>
+    </div>
+    <div id="finance-detail-list" class="public-finance-detail-list" aria-live="polite"></div>
+    <nav id="finance-detail-pagination" class="payment-history-pagination" aria-label="Halaman rincian keuangan">
+      <button id="finance-detail-previous" class="action-button" type="button">Sebelumnya</button>
+      <div id="finance-detail-page-numbers" class="record-page-numbers" aria-label="Nomor halaman rincian keuangan"></div>
+      <button id="finance-detail-next" class="action-button" type="button">Berikutnya</button>
     </nav>
   </dialog>
   <footer class="footer"><span id="footer-brand">Data Kifayah</span><b>|</b><span id="footer-area">Kota Bambu Utara</span><b>|</b><a id="footer-location" href="/kontak">Kontak pengurus</a></footer>

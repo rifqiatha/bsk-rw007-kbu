@@ -1,5 +1,6 @@
 const residents = [];
 const expenses = [];
+const incomes = [];
 let page = 0;
 let expensePage = 0;
 const pageSize = 24;
@@ -7,6 +8,10 @@ const inlinePaymentLimit = 3;
 const paymentHistoryPageSize = 10;
 let paymentHistory = [];
 let paymentHistoryPage = 0;
+let financeSummary = { opening_balance: 0, income: 0, expense: 0, balance: 0 };
+let financeDetailEntries = [];
+let financeDetailPage = 0;
+let financeDetailTitle = "Rincian Keuangan BSK";
 const money = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const byId = (id) => document.querySelector(id);
 
@@ -98,6 +103,66 @@ function openPaymentHistory(name, payments) {
   if (!dialog.open) { try { dialog.showModal(); } catch { dialog.show(); } }
 }
 
+function makeFinanceDetailEntry(entry, amount, kind) {
+  return { title: entry.title || "Catatan keuangan BSK", category: entry.category || "BSK", entry_date: entry.entry_date || "", amount, kind };
+}
+
+function openFinanceDetail(kind) {
+  const opening = Number(financeSummary.opening_balance) || 0;
+  if (kind === "income") {
+    financeDetailTitle = "Rincian Pemasukan BSK";
+    financeDetailEntries = incomes.map((entry) => makeFinanceDetailEntry(entry, Number(entry.income) || 0, "Pemasukan"));
+  } else if (kind === "expense") {
+    financeDetailTitle = "Rincian Pengeluaran BSK";
+    financeDetailEntries = expenses.map((entry) => makeFinanceDetailEntry(entry, -(Number(entry.expense) || 0), "Pengeluaran"));
+  } else {
+    financeDetailTitle = "Rincian Dana BSK";
+    financeDetailEntries = [
+      { title: "Saldo awal / penyesuaian dana", category: "Saldo awal", entry_date: "", amount: opening, kind: "Saldo awal" },
+      ...incomes.map((entry) => makeFinanceDetailEntry(entry, Number(entry.income) || 0, "Pemasukan")),
+      ...expenses.map((entry) => makeFinanceDetailEntry(entry, -(Number(entry.expense) || 0), "Pengeluaran")),
+    ];
+  }
+  financeDetailPage = 0;
+  byId("#finance-detail-title").textContent = financeDetailTitle;
+  const total = kind === "income" ? financeSummary.income : kind === "expense" ? financeSummary.expense : financeSummary.balance;
+  byId("#finance-detail-summary").textContent = `${financeDetailEntries.length} catatan · total ${money.format(Number(total) || 0)}`;
+  renderFinanceDetailDialog();
+  const dialog = byId("#finance-detail-dialog");
+  if (!dialog.open) { try { dialog.showModal(); } catch { dialog.show(); } }
+}
+
+function renderFinanceDetailDialog() {
+  const list = byId("#finance-detail-list");
+  const pagination = byId("#finance-detail-pagination");
+  const pageCount = Math.max(1, Math.ceil(financeDetailEntries.length / paymentHistoryPageSize));
+  financeDetailPage = Math.max(0, Math.min(financeDetailPage, pageCount - 1));
+  list.replaceChildren();
+  pagination.hidden = financeDetailEntries.length <= paymentHistoryPageSize;
+  if (!financeDetailEntries.length) {
+    const empty = document.createElement("p"); empty.className = "residents-empty"; empty.textContent = "Belum ada catatan keuangan yang dapat ditampilkan."; list.append(empty);
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  financeDetailEntries.slice(financeDetailPage * paymentHistoryPageSize, (financeDetailPage + 1) * paymentHistoryPageSize).forEach((entry) => {
+    const row = document.createElement("article"); row.className = "public-finance-detail-row";
+    const copy = document.createElement("div"); const title = document.createElement("strong"); title.textContent = entry.title;
+    const meta = document.createElement("small"); meta.textContent = [entry.kind, entry.category, entry.entry_date && formatDate(entry.entry_date)].filter(Boolean).join(" · "); copy.append(title, meta);
+    const amount = document.createElement("b"); amount.textContent = `${entry.amount < 0 ? "−" : entry.kind === "Pemasukan" ? "+" : ""}${money.format(Math.abs(entry.amount))}`;
+    amount.className = entry.amount < 0 ? "is-expense" : "is-income"; row.append(copy, amount); fragment.append(row);
+  });
+  list.append(fragment);
+  byId("#finance-detail-previous").disabled = financeDetailPage === 0;
+  byId("#finance-detail-next").disabled = financeDetailPage >= pageCount - 1;
+  const numbers = byId("#finance-detail-page-numbers"); numbers.replaceChildren();
+  const visiblePages = new Set([0, pageCount - 1, financeDetailPage - 1, financeDetailPage, financeDetailPage + 1]);
+  [...visiblePages].filter((value) => value >= 0 && value < pageCount).sort((a, b) => a - b).forEach((value, index, values) => {
+    if (index && value - values[index - 1] > 1) { const dots = document.createElement("span"); dots.className = "record-page-ellipsis"; dots.textContent = "…"; numbers.append(dots); }
+    const button = document.createElement("button"); button.type = "button"; button.className = "record-page-number"; button.textContent = String(value + 1); button.setAttribute("aria-label", `Halaman ${value + 1}`); button.setAttribute("aria-current", String(value === financeDetailPage));
+    button.addEventListener("click", () => { financeDetailPage = value; renderFinanceDetailDialog(); }); numbers.append(button);
+  });
+}
+
 function render() {
   const list = byId("#residents-list");
   const empty = byId("#residents-empty");
@@ -179,6 +244,7 @@ function renderExpenses() {
 
 function renderPublicFinanceSummary(summary = {}) {
   const value = (name) => Number(summary[name]) || 0;
+  financeSummary = { opening_balance: value("opening_balance"), income: value("income"), expense: value("expense"), balance: Number(summary.balance) || 0 };
   byId("#public-finance-balance").textContent = money.format(value("balance"));
   byId("#public-finance-income").textContent = money.format(value("income"));
   byId("#public-finance-expense").textContent = money.format(value("expense"));
@@ -203,6 +269,7 @@ async function load() {
     const finance = await expenseResponse.json();
     residents.splice(0, residents.length, ...(Array.isArray(contributions.residents) ? contributions.residents : []));
     expenses.splice(0, expenses.length, ...(Array.isArray(finance.expenses) ? finance.expenses : []));
+    incomes.splice(0, incomes.length, ...(Array.isArray(finance.incomes) ? finance.incomes : []));
     populateFilters(); render(); renderPublicFinanceSummary(finance.summary); renderExpenses();
   } catch {
     byId("#residents-total").textContent = "Data belum dapat dimuat"; byId("#residents-empty").textContent = "Riwayat iuran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#residents-empty").hidden = false;
@@ -238,6 +305,10 @@ byId("#expense-month-filter").addEventListener("change", () => { expensePage = 0
 byId("#payment-history-close").addEventListener("click", () => byId("#payment-history-dialog").close());
 byId("#payment-history-previous").addEventListener("click", () => { paymentHistoryPage = Math.max(0, paymentHistoryPage - 1); renderPaymentHistoryDialog(); });
 byId("#payment-history-next").addEventListener("click", () => { paymentHistoryPage += 1; renderPaymentHistoryDialog(); });
+byId("#finance-detail-close").addEventListener("click", () => byId("#finance-detail-dialog").close());
+byId("#finance-detail-previous").addEventListener("click", () => { financeDetailPage = Math.max(0, financeDetailPage - 1); renderFinanceDetailDialog(); });
+byId("#finance-detail-next").addEventListener("click", () => { financeDetailPage += 1; renderFinanceDetailDialog(); });
+document.querySelectorAll("[data-finance-detail]").forEach((button) => button.addEventListener("click", () => openFinanceDetail(button.dataset.financeDetail)));
 byId("#residents-previous").addEventListener("click", () => { page = Math.max(0, page - 1); render(); });
 byId("#residents-next").addEventListener("click", () => { page += 1; render(); });
 byId("#expenses-previous").addEventListener("click", () => { expensePage = Math.max(0, expensePage - 1); renderExpenses(); });
