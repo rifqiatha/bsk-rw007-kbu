@@ -1,5 +1,7 @@
 const residents = [];
+const expenses = [];
 let page = 0;
+let expensePage = 0;
 const pageSize = 24;
 const money = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const byId = (id) => document.querySelector(id);
@@ -65,8 +67,54 @@ function render() {
   });
 }
 
+function renderExpenses() {
+  const list = byId("#expenses-list");
+  const empty = byId("#expenses-empty");
+  const pagination = byId("#expenses-pagination");
+  const pageCount = Math.max(1, Math.ceil(expenses.length / pageSize));
+  expensePage = Math.max(0, Math.min(expensePage, pageCount - 1));
+  byId("#expenses-total").textContent = `${expenses.length} catatan pengeluaran BSK`;
+  list.replaceChildren();
+  empty.hidden = expenses.length > 0;
+  empty.textContent = "Belum ada pengeluaran BSK yang dapat ditampilkan.";
+  pagination.hidden = expenses.length <= pageSize;
+  byId("#expenses-previous").disabled = expensePage === 0;
+  byId("#expenses-next").disabled = expensePage >= pageCount - 1;
+  byId("#expenses-page-status").textContent = expenses.length ? `Halaman ${expensePage + 1} dari ${pageCount}` : "";
+  expenses.slice(expensePage * pageSize, (expensePage + 1) * pageSize).forEach((expense) => {
+    const card = document.createElement("article"); card.className = "public-expense-card";
+    const copy = document.createElement("div");
+    const title = document.createElement("h3"); title.textContent = expense.title || "Pengeluaran BSK";
+    const meta = document.createElement("p"); meta.textContent = [expense.category, formatDate(expense.entry_date)].filter(Boolean).join(" · ");
+    const amount = document.createElement("strong"); amount.textContent = `−${money.format(Number(expense.expense) || 0)}`;
+    copy.append(title, meta); card.append(copy, amount); list.append(card);
+  });
+}
+
+function selectPanel(name) {
+  const contributions = name === "contributions";
+  byId("#panel-contributions").hidden = !contributions;
+  byId("#panel-expenses").hidden = contributions;
+  byId("#tab-contributions").setAttribute("aria-selected", String(contributions));
+  byId("#tab-expenses").setAttribute("aria-selected", String(!contributions));
+}
+
 async function load() {
-  try { const response = await fetch("/api/public/contribution-history", { headers: { Accept: "application/json" } }); if (!response.ok) throw new Error(); const payload = await response.json(); residents.splice(0, residents.length, ...(Array.isArray(payload.residents) ? payload.residents : [])); render(); } catch { byId("#residents-total").textContent = "Data belum dapat dimuat"; byId("#residents-empty").textContent = "Riwayat iuran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#residents-empty").hidden = false; }
+  try {
+    const [contributionResponse, expenseResponse] = await Promise.all([
+      fetch("/api/public/contribution-history", { headers: { Accept: "application/json" } }),
+      fetch("/api/public/finance-expenses", { headers: { Accept: "application/json" } }),
+    ]);
+    if (!contributionResponse.ok || !expenseResponse.ok) throw new Error();
+    const contributions = await contributionResponse.json();
+    const finance = await expenseResponse.json();
+    residents.splice(0, residents.length, ...(Array.isArray(contributions.residents) ? contributions.residents : []));
+    expenses.splice(0, expenses.length, ...(Array.isArray(finance.expenses) ? finance.expenses : []));
+    render(); renderExpenses();
+  } catch {
+    byId("#residents-total").textContent = "Data belum dapat dimuat"; byId("#residents-empty").textContent = "Riwayat iuran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#residents-empty").hidden = false;
+    byId("#expenses-total").textContent = "Data belum dapat dimuat"; byId("#expenses-empty").textContent = "Riwayat pengeluaran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#expenses-empty").hidden = false;
+  }
 }
 
 function setTheme(theme) { document.documentElement.dataset.mode = theme; localStorage.setItem("kifayah-theme", theme); byId("#theme-icon").textContent = theme === "dark" ? "☾" : "☼"; document.querySelectorAll("[data-theme-choice]").forEach((button) => button.setAttribute("aria-checked", String(button.dataset.themeChoice === theme))); }
@@ -76,6 +124,10 @@ document.querySelectorAll("[data-theme-choice]").forEach((button) => button.addE
 byId("#residents-search").addEventListener("input", () => { page = 0; render(); });
 byId("#residents-previous").addEventListener("click", () => { page = Math.max(0, page - 1); render(); });
 byId("#residents-next").addEventListener("click", () => { page += 1; render(); });
+byId("#expenses-previous").addEventListener("click", () => { expensePage = Math.max(0, expensePage - 1); renderExpenses(); });
+byId("#expenses-next").addEventListener("click", () => { expensePage += 1; renderExpenses(); });
+byId("#tab-contributions").addEventListener("click", () => selectPanel("contributions"));
+byId("#tab-expenses").addEventListener("click", () => selectPanel("expenses"));
 
 const bootstrap = window.__kifayahBrand || {};
 byId("#brand-area").textContent = bootstrap.brandArea || "Kota Bambu Utara";

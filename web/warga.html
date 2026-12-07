@@ -10,9 +10,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all';this.onload=null;">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-page-r2">
-  <link rel="stylesheet" href="/warga.min.css?v=2026-W50&amp;asset=warga-page-r2">
-  <script src="/warga.min.js?v=2026-W50&amp;asset=warga-page-r2" defer></script>
+  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-page-r3">
+  <link rel="stylesheet" href="/warga.min.css?v=2026-W50&amp;asset=warga-page-r3">
+  <script src="/warga.min.js?v=2026-W50&amp;asset=warga-page-r3" defer></script>
 </head>
 <body class="warga-page">
   <header class="topbar">
@@ -40,10 +40,15 @@
   <main class="warga-main">
     <section class="warga-hero" aria-labelledby="warga-heading">
       <p class="eyebrow">Informasi Warga</p>
-      <h1 id="warga-heading">Riwayat Iuran Warga</h1>
-      <p>Ringkasan setoran warga yang telah terverifikasi. Halaman ini tidak menampilkan NIK, nomor KK, bukti pembayaran, maupun struk.</p>
+      <h1 id="warga-heading">Informasi Warga &amp; BSK</h1>
+      <p>Ringkasan iuran warga terverifikasi dan pengeluaran program BSK yang dapat dilihat secara terbuka, tanpa data pribadi atau dokumen transaksi.</p>
     </section>
     <section class="warga-directory" aria-label="Daftar riwayat iuran warga">
+      <div class="warga-tabs" role="tablist" aria-label="Informasi Warga dan BSK">
+        <button id="tab-contributions" type="button" role="tab" aria-controls="panel-contributions" aria-selected="true">Riwayat Iuran</button>
+        <button id="tab-expenses" type="button" role="tab" aria-controls="panel-expenses" aria-selected="false">Pengeluaran BSK</button>
+      </div>
+      <div id="panel-contributions" role="tabpanel" aria-labelledby="tab-contributions">
       <div class="warga-directory-head">
         <p id="residents-total" aria-live="polite">Memuat data warga…</p>
         <label class="search-box" for="residents-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input id="residents-search" type="search" autocomplete="off" placeholder="Cari nama atau RT/RW"></label>
@@ -53,6 +58,17 @@
       <nav id="residents-pagination" class="residents-pagination" aria-label="Halaman daftar warga" hidden>
         <button id="residents-previous" class="action-button" type="button">Sebelumnya</button><span id="residents-page-status" aria-live="polite"></span><button id="residents-next" class="action-button" type="button">Berikutnya</button>
       </nav>
+      </div>
+      <div id="panel-expenses" role="tabpanel" aria-labelledby="tab-expenses" hidden>
+        <div class="warga-directory-head">
+          <p id="expenses-total" aria-live="polite">Memuat riwayat pengeluaran…</p>
+        </div>
+        <div id="expenses-list" class="expenses-list" aria-live="polite"></div>
+        <p id="expenses-empty" class="residents-empty" hidden></p>
+        <nav id="expenses-pagination" class="residents-pagination" aria-label="Halaman riwayat pengeluaran" hidden>
+          <button id="expenses-previous" class="action-button" type="button">Sebelumnya</button><span id="expenses-page-status" aria-live="polite"></span><button id="expenses-next" class="action-button" type="button">Berikutnya</button>
+        </nav>
+      </div>
     </section>
   </main>
   <footer class="footer"><span id="footer-brand">Data Kifayah</span><b>|</b><span id="footer-area">Kota Bambu Utara</span><b>|</b><a id="footer-location" href="/kontak">Kontak pengurus</a></footer>

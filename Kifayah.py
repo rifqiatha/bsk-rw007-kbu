@@ -55,7 +55,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-warga-page"
+APP_BUILD = "2026-W50-warga-finance"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3201,6 +3201,17 @@ class KifayahHandler(BaseHTTPRequestHandler):
 						"period": row["period"], "amount": row["amount"], "paid_at": row["paid_at"],
 					})
 			self.send_json(200, {"residents": list(by_resident.values())})
+			return
+		if path == "/api/public/finance-expenses":
+			# Riwayat pengeluaran publik memakai kolom finansial yang aman saja.
+			# Deskripsi bebas, sumber, RT/RW, dan ID internal tidak dikirim agar
+			# catatan operasional tidak berubah menjadi saluran data pribadi.
+			with connect_database() as connection:
+				rows = connection.execute(
+					"SELECT entry_date, title, expense, category FROM finance_entries "
+					"WHERE expense > 0 ORDER BY entry_date DESC, id DESC"
+				).fetchall()
+			self.send_json(200, {"expenses": [dict(row) for row in rows]})
 			return
 		if path == "/api/contacts":
 			with connect_database() as connection:
