@@ -118,7 +118,7 @@ function render() {
   pagination.hidden = filtered.length <= pageSize;
   byId("#residents-previous").disabled = page === 0;
   byId("#residents-next").disabled = page >= pageCount - 1;
-  byId("#residents-page-status").textContent = filtered.length ? `Halaman ${page + 1} dari ${pageCount}` : "";
+  byId("#residents-page-status").textContent = filtered.length ? `${page + 1} s/d ${pageCount}` : "";
   filtered.slice(page * pageSize, (page + 1) * pageSize).forEach(({ resident, payments: selectedPayments }) => {
     const card = document.createElement("article"); card.className = "public-resident-card";
     const heading = document.createElement("div"); heading.className = "public-resident-heading";
@@ -166,7 +166,7 @@ function renderExpenses() {
   pagination.hidden = filtered.length <= pageSize;
   byId("#expenses-previous").disabled = expensePage === 0;
   byId("#expenses-next").disabled = expensePage >= pageCount - 1;
-  byId("#expenses-page-status").textContent = filtered.length ? `Halaman ${expensePage + 1} dari ${pageCount}` : "";
+  byId("#expenses-page-status").textContent = filtered.length ? `${expensePage + 1} s/d ${pageCount}` : "";
   filtered.slice(expensePage * pageSize, (expensePage + 1) * pageSize).forEach((expense) => {
     const card = document.createElement("article"); card.className = "public-expense-card";
     const copy = document.createElement("div");
@@ -214,6 +214,23 @@ function setTheme(theme) { document.documentElement.dataset.mode = theme; localS
 const savedTheme = localStorage.getItem("kifayah-theme"); setTheme(savedTheme === "dark" ? "dark" : "light");
 byId("#theme-toggle").addEventListener("click", () => { const menu = byId("#theme-menu"); menu.hidden = !menu.hidden; byId("#theme-toggle").setAttribute("aria-expanded", String(!menu.hidden)); });
 document.querySelectorAll("[data-theme-choice]").forEach((button) => button.addEventListener("click", () => { setTheme(button.dataset.themeChoice); byId("#theme-menu").hidden = true; byId("#theme-toggle").setAttribute("aria-expanded", "false"); }));
+const mobileNavToggle = byId("#mobile-nav-toggle");
+const mobileNavMenu = byId("#mobile-nav-menu");
+function setMobileNavigationOpen(open) {
+  mobileNavMenu.hidden = !open;
+  mobileNavToggle.setAttribute("aria-expanded", String(open));
+  mobileNavToggle.setAttribute("aria-label", open ? "Tutup menu" : "Buka menu");
+  mobileNavToggle.title = open ? "Tutup menu" : "Buka menu";
+}
+mobileNavToggle.addEventListener("click", () => {
+  const opening = mobileNavMenu.hidden;
+  if (opening) { byId("#theme-menu").hidden = true; byId("#theme-toggle").setAttribute("aria-expanded", "false"); }
+  setMobileNavigationOpen(opening);
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !mobileNavMenu.hidden) { event.preventDefault(); setMobileNavigationOpen(false); } });
+document.addEventListener("click", (event) => { if (!mobileNavMenu.hidden && !event.target.closest(".topbar")) setMobileNavigationOpen(false); });
+window.matchMedia("(max-width: 650px)").addEventListener("change", (event) => { if (!event.matches) setMobileNavigationOpen(false); });
+mobileNavMenu.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setMobileNavigationOpen(false)));
 byId("#residents-search").addEventListener("input", () => { page = 0; render(); });
 byId("#contribution-period-filter").addEventListener("change", () => { page = 0; render(); });
 byId("#contribution-status-filter").addEventListener("change", () => { page = 0; render(); });
