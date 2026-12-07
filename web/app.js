@@ -4373,13 +4373,29 @@ document.querySelector("#program-info-form").addEventListener("submit", async (e
 });
 
 let financeEntries = [];
+let financeSummary = { opening_balance: 0, income: 0, expense: 0, balance: 0 };
+
+function renderFinanceSummary(summary = {}) {
+  const asAmount = (value) => Math.max(0, Number(value) || 0);
+  financeSummary = {
+    opening_balance: asAmount(summary.opening_balance), income: asAmount(summary.income),
+    expense: asAmount(summary.expense), balance: Number(summary.balance) || 0,
+  };
+  const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+  document.querySelector("#finance-balance")?.replaceChildren(document.createTextNode(rupiah.format(financeSummary.balance)));
+  document.querySelector("#finance-income")?.replaceChildren(document.createTextNode(rupiah.format(financeSummary.income)));
+  document.querySelector("#finance-expense")?.replaceChildren(document.createTextNode(rupiah.format(financeSummary.expense)));
+  const note = document.querySelector("#finance-opening-note");
+  if (note) note.textContent = `Saldo awal ${rupiah.format(financeSummary.opening_balance)}`;
+}
 
 async function loadAdminFinance() {
   const container = document.querySelector("#admin-finance-list");
   container.replaceChildren(document.createTextNode("Memuat data keuangan..."));
   try {
-    const { entries } = await request("/api/admin/finance");
+    const { entries = [], summary = {} } = await request("/api/admin/finance");
     financeEntries = entries;
+    renderFinanceSummary(summary);
     container.replaceChildren();
     if (!entries.length) {
       container.textContent = "Belum ada catatan keuangan.";
@@ -4606,9 +4622,11 @@ function closeEditFormPopup(key) {
 }
 
 const financeEntryDialog = promoteToDocumentDialog("#finance-entry-dialog");
+const financeOpeningBalanceDialog = promoteToDocumentDialog("#finance-opening-balance-dialog");
 const recordsPrintDialog = promoteToDocumentDialog("#print-preview-panel");
 const editRecordDialog = promoteToDocumentDialog("#edit-record-dialog");
 const financeEntryForm = document.querySelector("#finance-entry-form");
+const financeOpeningBalanceForm = document.querySelector("#finance-opening-balance-form");
 
 document.querySelector("#add-finance-entry")?.addEventListener("click", () => {
   if (!financeEntryDialog || !financeEntryForm) return;
@@ -4629,6 +4647,38 @@ document.querySelector("#add-finance-entry")?.addEventListener("click", () => {
 
 document.querySelector("#finance-entry-close")?.addEventListener("click", () => financeEntryDialog.close());
 document.querySelector("#finance-entry-cancel")?.addEventListener("click", () => financeEntryDialog.close());
+
+document.querySelector("#edit-finance-opening-balance")?.addEventListener("click", () => {
+  if (!financeOpeningBalanceDialog || !financeOpeningBalanceForm) return;
+  financeOpeningBalanceForm.elements.amount.value = String(financeSummary.opening_balance || 0);
+  document.querySelector("#finance-opening-balance-result").textContent = "";
+  if (!financeOpeningBalanceDialog.open) {
+    try { financeOpeningBalanceDialog.showModal(); } catch { financeOpeningBalanceDialog.show(); }
+  }
+  financeOpeningBalanceForm.elements.amount.focus({ preventScroll: true });
+});
+
+document.querySelector("#finance-opening-balance-close")?.addEventListener("click", () => financeOpeningBalanceDialog?.close());
+document.querySelector("#finance-opening-balance-cancel")?.addEventListener("click", () => financeOpeningBalanceDialog?.close());
+
+financeOpeningBalanceForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const result = document.querySelector("#finance-opening-balance-result");
+  const amount = Number(financeOpeningBalanceForm.elements.amount.value);
+  if (!Number.isSafeInteger(amount) || amount < 0) {
+    result.textContent = "Masukkan nominal saldo awal yang valid.";
+    return;
+  }
+  result.textContent = "Menyimpan saldo…";
+  try {
+    const response = await request("/api/admin/finance/opening-balance", {
+      method: "POST", body: JSON.stringify({ amount }),
+    });
+    renderFinanceSummary(response.summary);
+    financeOpeningBalanceDialog?.close();
+    await loadAdminFinance();
+  } catch (error) { result.textContent = error.message; }
+});
 
 document.querySelector("#finance-print-button")?.addEventListener("click", () => {
   const body = document.querySelector("#finance-print-body");

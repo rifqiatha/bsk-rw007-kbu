@@ -62,6 +62,12 @@
 .resident-dashboard-card { margin: 1.5rem 0; padding: 1.25rem; border: 1px solid var(--line, #d0d0d0); border-radius: 1rem; background: var(--surface, #fff); }
 .resident-dashboard-card p { margin-bottom: 0; }
 .admin-payments-list { display: grid; gap: 10px; margin-top: 18px; }
+.finance-summary { display: grid; grid-template-columns: 1.25fr repeat(2, minmax(0, 1fr)); gap: 10px; margin: 22px 0 18px; }
+.finance-summary article { display: grid; align-content: start; gap: 7px; min-width: 0; padding: 16px 17px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-control); background: var(--surface-soft); }
+.finance-summary span, .finance-summary small { color: var(--muted); font-size: calc((12px) * var(--site-font-scale, 1)); }
+.finance-summary strong { overflow-wrap: anywhere; color: var(--ink); font-family: var(--site-font-mono); font-size: calc((22px) * var(--site-font-scale, 1)); }
+.finance-summary .finance-balance-card { border-color: color-mix(in srgb, var(--action) 38%, var(--line)); background: color-mix(in srgb, var(--surface) 88%, var(--action) 12%); }
+.finance-summary .finance-balance-card .text-button { justify-self: start; margin-top: 3px; padding: 4px 0; font-size: calc((12px) * var(--site-font-scale, 1)); }
 .admin-payment-card { display: grid; gap: 7px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
 .admin-payment-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .admin-payment-card > p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -1521,6 +1527,7 @@ dialog.print-preview-panel { position: fixed; top: 50%; left: 50%; margin: 0; tr
   .record-page-ellipsis { width: 20px; font-size: calc((12px) * var(--site-font-scale, 1)); }
   button.record-page-ellipsis { width: 20px; }
   .contribution-summary { grid-template-columns: minmax(0, 1fr); }
+	.finance-summary { grid-template-columns: minmax(0, 1fr); }
   .contribution-summary article { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .contribution-summary article strong { grid-column: 2; grid-row: 1 / span 2; }
   .contribution-profile-grid { grid-template-columns: minmax(0, 1fr); }

@@ -12,8 +12,8 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"></noscript>
   <link id="dynamic-favicon" rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-page-r3">
-  <script src="/app.min.js?v=2026-W50&amp;asset=warga-page-r3" defer></script>
+  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=finance-summary-r1">
+  <script src="/app.min.js?v=2026-W50&amp;asset=finance-summary-r1" defer></script>
   <script type="module" src="/reveal.min.js"></script>
 </head>
 <body>
@@ -304,6 +304,20 @@
             <section id="admin-finance-section" class="admin-section" aria-labelledby="admin-finance-title">
               <div class="contribution-page-heading"><div><h2 id="admin-finance-title">Data Keuangan BSK</h2></div><div class="manage-actions"><a class="export-button" href="/api/admin/export/excel?type=finance">Ekspor XLSX</a><button id="finance-print-button" class="action-button" type="button">Pratinjau Cetak</button><button id="add-finance-entry" class="primary-button" type="button">Tambah Catatan <span aria-hidden="true">→</span></button></div></div>
               <p class="form-hint">Catat iuran manual, donasi, pengeluaran operasional, atau biaya pelayanan kematian. Jangan masukkan NIK, nomor rekening pribadi, atau data sensitif.</p>
+              <div class="finance-summary" aria-label="Ringkasan keuangan BSK">
+                <article class="finance-balance-card"><span>Dana BSK saat ini</span><strong id="finance-balance">Rp0</strong><small id="finance-opening-note">Saldo awal Rp0</small><button id="edit-finance-opening-balance" class="text-button" type="button">Atur saldo awal</button></article>
+                <article><span>Total pemasukan</span><strong id="finance-income">Rp0</strong><small>Akumulasi seluruh pemasukan</small></article>
+                <article><span>Total pengeluaran</span><strong id="finance-expense">Rp0</strong><small>Akumulasi seluruh pengeluaran</small></article>
+              </div>
+              <dialog id="finance-opening-balance-dialog" class="dialog">
+                <div class="dialog-top"><div><p class="eyebrow">Saldo Dana</p><h2>Atur Dana BSK</h2></div><button class="icon-button" id="finance-opening-balance-close" type="button" title="Tutup" aria-label="Tutup formulir">×</button></div>
+                <form id="finance-opening-balance-form" class="form-stack">
+                  <label>Saldo awal / penyesuaian dana<input name="amount" type="number" min="0" step="1" inputmode="numeric" required></label>
+                  <p class="form-hint">Saldo saat ini dihitung dari saldo awal ditambah seluruh pemasukan, lalu dikurangi seluruh pengeluaran. Riwayat transaksi tidak diubah.</p>
+                  <p id="finance-opening-balance-result" class="form-hint" role="status"></p>
+                  <div class="dialog-top-actions"><button id="finance-opening-balance-cancel" class="text-button" type="button">Batal</button><button class="primary-button" type="submit">Simpan Saldo</button></div>
+                </form>
+              </dialog>
               <dialog id="finance-entry-dialog" class="dialog">
                 <div class="dialog-top">
                   <div>

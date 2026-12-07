@@ -21,6 +21,11 @@ body.warga-page { min-height: 100vh; background: var(--canvas); }
 .warga-page .residents-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .warga-page .public-resident-card { background: var(--surface); }
 .warga-page .residents-pagination { margin-bottom: 0; }
+.public-finance-summary { display: grid; grid-template-columns: 1.25fr repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 22px; }
+.public-finance-summary article { display: grid; gap: 7px; min-width: 0; padding: 16px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+.public-finance-summary span, .public-finance-summary small { color: var(--muted); font-size: calc((12px) * var(--site-font-scale, 1)); }
+.public-finance-summary strong { overflow-wrap: anywhere; color: var(--ink); font-family: var(--site-font-mono); font-size: calc((19px) * var(--site-font-scale, 1)); }
+.public-finance-summary .public-finance-balance { border-color: color-mix(in srgb, var(--action) 38%, var(--line)); background: color-mix(in srgb, var(--surface) 88%, var(--action) 12%); }
 .expenses-list { display: grid; gap: 10px; }
 .public-expense-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 18px; align-items: center; padding: 16px 2px; border-bottom: var(--tp-bw) solid var(--line); }
 .public-expense-card:last-child { border-bottom: 0; }
@@ -28,6 +33,6 @@ body.warga-page { min-height: 100vh; background: var(--canvas); }
 .public-expense-card p { margin: 4px 0 0; color: var(--muted); font-size: calc((12px) * var(--site-font-scale, 1)); }
 .public-expense-card strong { grid-column: 2; grid-row: 1 / span 2; color: var(--ink); font-family: var(--site-font-mono); font-size: calc((14px) * var(--site-font-scale, 1)); white-space: nowrap; }
 @media (min-width: 651px) { .section-navigation:has(a[href="/warga"]) { gap: 3px; padding: 4px; } .section-navigation:has(a[href="/warga"]) a { min-width: 82px; padding-inline: 12px; } }
-@media (max-width: 520px) { .warga-tabs { display: grid; width: 100%; grid-template-columns: 1fr 1fr; } .warga-tabs button { min-width: 0; padding-inline: 8px; } .public-expense-card { gap: 6px 10px; } .public-expense-card strong { font-size: calc((12px) * var(--site-font-scale, 1)); } }
+@media (max-width: 520px) { .warga-tabs { display: grid; width: 100%; grid-template-columns: 1fr 1fr; } .warga-tabs button { min-width: 0; padding-inline: 8px; } .public-finance-summary { grid-template-columns: minmax(0, 1fr); } .public-finance-summary article { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .public-finance-summary strong { grid-column: 2; grid-row: 1 / span 2; } .public-expense-card { gap: 6px 10px; } .public-expense-card strong { font-size: calc((12px) * var(--site-font-scale, 1)); } }
 @media (max-width: 760px) { .warga-main { padding: 30px 18px; } .warga-directory { padding: 15px; } .warga-directory-head { align-items: stretch; flex-direction: column; } .warga-directory-head .search-box { width: 100%; flex-basis: auto; } .warga-page .residents-list { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 650px) { .warga-page .section-navigation { display: flex; width: 100%; overflow-x: auto; justify-content: flex-start; order: 3; padding: 4px; } .warga-page .section-navigation a { min-width: 88px; flex: 1 0 auto; } .warga-page .topbar { min-height: 112px; } .warga-page .brand { flex: 1; } }

@@ -91,6 +91,13 @@ function renderExpenses() {
   });
 }
 
+function renderPublicFinanceSummary(summary = {}) {
+  const value = (name) => Number(summary[name]) || 0;
+  byId("#public-finance-balance").textContent = money.format(value("balance"));
+  byId("#public-finance-income").textContent = money.format(value("income"));
+  byId("#public-finance-expense").textContent = money.format(value("expense"));
+}
+
 function selectPanel(name) {
   const contributions = name === "contributions";
   byId("#panel-contributions").hidden = !contributions;
@@ -110,7 +117,7 @@ async function load() {
     const finance = await expenseResponse.json();
     residents.splice(0, residents.length, ...(Array.isArray(contributions.residents) ? contributions.residents : []));
     expenses.splice(0, expenses.length, ...(Array.isArray(finance.expenses) ? finance.expenses : []));
-    render(); renderExpenses();
+    render(); renderPublicFinanceSummary(finance.summary); renderExpenses();
   } catch {
     byId("#residents-total").textContent = "Data belum dapat dimuat"; byId("#residents-empty").textContent = "Riwayat iuran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#residents-empty").hidden = false;
     byId("#expenses-total").textContent = "Data belum dapat dimuat"; byId("#expenses-empty").textContent = "Riwayat pengeluaran sedang tidak dapat dimuat. Silakan coba lagi."; byId("#expenses-empty").hidden = false;

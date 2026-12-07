@@ -55,7 +55,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-warga-finance"
+APP_BUILD = "2026-W50-finance-summary"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -797,6 +797,7 @@ def _initialize_database(connection):
 			("footer_area", "Kota Bambu Utara"),
 			("footer_location", "RT. 001 RW 007 Kelurahan Kota Bambu Utara"),
 			("footer_map_query", "RT. 001 RW 007 Kelurahan Kota Bambu Utara"),
+			("finance_opening_balance", "0"),
 			("donation_title", "Dana Apresiasi"),
 			("program_info_title", "Program Badan Sosial Kifayah RW 07"),
 			("program_info_content", "Program BSK membantu warga dalam urusan kematian, iuran, santunan, dan pengurusan jenazah. Untuk bantuan, warga dapat menghubungi pengurus RT atau admin BSK."),
@@ -947,6 +948,7 @@ def get_settings(connection):
 	settings.setdefault("maintenance_starts_at", "")
 	settings.setdefault("maintenance_ends_at", "")
 	settings.setdefault("maintenance_message", "Kami sedang melakukan perbaikan agar layanan lebih baik.")
+	settings.setdefault("finance_opening_balance", "0")
 	for key in ("donation_recipient", "donation_dana", "donation_ovo", "donation_bank_name", "donation_bank_account", "donation_bank_holder"):
 		settings.setdefault(key, "")
 	for key in ("donation_dana_link", "donation_ovo_link", "donation_bank_link"):
@@ -956,6 +958,26 @@ def get_settings(connection):
 	for key in ("rt_count", "rw_count", "icon_zoom", "icon_zoom_1", "icon_zoom_2", "hero_background_scale", "site_font_scale"):
 		settings[key] = int(settings[key])
 	return settings
+
+
+def finance_summary(connection):
+	"""Hitung saldo dari saldo awal dan seluruh catatan keuangan sekali saja."""
+	settings = get_settings(connection)
+	try:
+		opening_balance = max(0, int(settings.get("finance_opening_balance", "0")))
+	except (TypeError, ValueError):
+		opening_balance = 0
+	totals = connection.execute(
+		"SELECT COALESCE(SUM(income), 0) AS income, COALESCE(SUM(expense), 0) AS expense FROM finance_entries"
+	).fetchone()
+	income = int(totals["income"] or 0)
+	expense = int(totals["expense"] or 0)
+	return {
+		"opening_balance": opening_balance,
+		"income": income,
+		"expense": expense,
+		"balance": opening_balance + income - expense,
+	}
 
 
 def parse_utc_datetime(value):
@@ -3211,7 +3233,8 @@ class KifayahHandler(BaseHTTPRequestHandler):
 					"SELECT entry_date, title, expense, category FROM finance_entries "
 					"WHERE expense > 0 ORDER BY entry_date DESC, id DESC"
 				).fetchall()
-			self.send_json(200, {"expenses": [dict(row) for row in rows]})
+				summary = finance_summary(connection)
+			self.send_json(200, {"expenses": [dict(row) for row in rows], "summary": summary})
 			return
 		if path == "/api/contacts":
 			with connect_database() as connection:
@@ -3274,7 +3297,8 @@ class KifayahHandler(BaseHTTPRequestHandler):
 					"SELECT id, entry_date, title, description, income, expense, source, source_period, rt, rw, category "
 					"FROM finance_entries ORDER BY entry_date DESC, id DESC"
 				).fetchall()
-			self.send_json(200, {"entries": [dict(row) for row in rows]})
+				summary = finance_summary(connection)
+			self.send_json(200, {"entries": [dict(row) for row in rows], "summary": summary})
 			return
 		if path == "/api/admin/finance/contributions":
 			# Rincian siapa saja yang sudah setor pada satu periode, untuk baris
@@ -5159,6 +5183,26 @@ class KifayahHandler(BaseHTTPRequestHandler):
 				self.send_json(400, {"error": str(error) or "Informasi program tidak dapat disimpan."})
 				return
 			self.send_json(200, {"saved": True})
+			return
+		if path == "/api/admin/finance/opening-balance":
+			if not self.require_admin("Admin"):
+				return
+			try:
+				payload = self.read_json()
+				amount = payload.get("amount")
+				if type(amount) is not int or not 0 <= amount <= 1_000_000_000_000:
+					raise ValueError("Saldo awal harus berupa nominal antara Rp0 dan Rp1.000.000.000.000.")
+				with connect_database() as connection:
+					connection.execute(
+						"INSERT INTO app_settings (key, value) VALUES ('finance_opening_balance', ?) "
+						"ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+						(str(amount),),
+					)
+					summary = finance_summary(connection)
+			except (ValueError, TypeError, sqlite3.Error) as error:
+				self.send_json(400, {"error": str(error) or "Saldo awal tidak dapat disimpan."})
+				return
+			self.send_json(200, {"saved": True, "summary": summary})
 			return
 		if path == "/api/admin/finance":
 			if not self.require_admin("Admin"):
