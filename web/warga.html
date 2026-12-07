@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id" data-theme="ceramic" style="--tp-h: 60">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ringkasan riwayat iuran warga RW 007 Kota Bambu Utara.">
+  <meta id="browser-theme-color" name="theme-color" content="#ededed">
+  <title>Warga | Data Kifayah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all';this.onload=null;">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-page-r2">
+  <link rel="stylesheet" href="/warga.min.css?v=2026-W50&amp;asset=warga-page-r2">
+  <script src="/warga.min.js?v=2026-W50&amp;asset=warga-page-r2" defer></script>
+</head>
+<body class="warga-page">
+  <header class="topbar">
+    <a class="brand" href="/home">
+      <span class="brand-mark" aria-hidden="true"><span id="brand-mark-text">K</span><span id="brand-logo-group" class="brand-logo-group" hidden><img id="brand-icon" alt=""><span id="brand-logo-divider" class="brand-logo-divider" hidden>|</span><img id="brand-icon-secondary" alt=""></span></span>
+      <span class="brand-copy"><strong>Kifayah</strong><small id="brand-area">Kota Bambu Utara</small></span>
+    </a>
+    <nav class="section-navigation" aria-label="Navigasi halaman utama">
+      <a href="/home">Beranda</a>
+      <a href="/berita">Berita</a>
+      <a href="/kontak">Kontak</a>
+      <a href="/warga" aria-current="page">Warga</a>
+    </nav>
+    <div class="topbar-right">
+      <div class="theme-control">
+        <button id="theme-toggle" class="icon-button" type="button" aria-label="Pilih tema" aria-expanded="false" aria-controls="theme-menu" title="Pilih tema"><span id="theme-icon" aria-hidden="true">☼</span></button>
+        <div id="theme-menu" class="theme-menu" role="menu" aria-label="Pilih mode warna" hidden>
+          <button type="button" role="menuitemradio" aria-checked="true" data-theme-choice="light">Terang</button>
+          <button type="button" role="menuitemradio" aria-checked="false" data-theme-choice="dark">Gelap</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="warga-main">
+    <section class="warga-hero" aria-labelledby="warga-heading">
+      <p class="eyebrow">Informasi Warga</p>
+      <h1 id="warga-heading">Riwayat Iuran Warga</h1>
+      <p>Ringkasan setoran warga yang telah terverifikasi. Halaman ini tidak menampilkan NIK, nomor KK, bukti pembayaran, maupun struk.</p>
+    </section>
+    <section class="warga-directory" aria-label="Daftar riwayat iuran warga">
+      <div class="warga-directory-head">
+        <p id="residents-total" aria-live="polite">Memuat data warga…</p>
+        <label class="search-box" for="residents-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg><input id="residents-search" type="search" autocomplete="off" placeholder="Cari nama atau RT/RW"></label>
+      </div>
+      <div id="residents-list" class="residents-list" aria-live="polite"></div>
+      <p id="residents-empty" class="residents-empty" hidden></p>
+      <nav id="residents-pagination" class="residents-pagination" aria-label="Halaman daftar warga" hidden>
+        <button id="residents-previous" class="action-button" type="button">Sebelumnya</button><span id="residents-page-status" aria-live="polite"></span><button id="residents-next" class="action-button" type="button">Berikutnya</button>
+      </nav>
+    </section>
+  </main>
+  <footer class="footer"><span id="footer-brand">Data Kifayah</span><b>|</b><span id="footer-area">Kota Bambu Utara</span><b>|</b><a id="footer-location" href="/kontak">Kontak pengurus</a></footer>
+</body>
+</html>

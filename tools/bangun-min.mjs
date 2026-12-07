@@ -20,8 +20,9 @@ const JS = [
   ["auth.js", "es2020"],
   ["registration.js", "es2020"],
   ["reveal.js", "es2020"],
+  ["warga.js", "es2020"],
 ];
-const CSS = ["styles.css", "auth.css", "theme.css"];
+const CSS = ["styles.css", "auth.css", "theme.css", "warga.css"];
 
 // Menjalankan npx dari Node di Windows harus lewat shell: Node versi baru
 // menolak membuat proses .cmd tanpa shell (EINVAL). Karena argumennya

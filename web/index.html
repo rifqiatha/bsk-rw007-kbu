@@ -12,8 +12,8 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"></noscript>
   <link id="dynamic-favicon" rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-history-r1">
-  <script src="/app.min.js?v=2026-W50&amp;asset=warga-history-r1" defer></script>
+  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=warga-page-r2">
+  <script src="/app.min.js?v=2026-W50&amp;asset=warga-page-r2" defer></script>
   <script type="module" src="/reveal.min.js"></script>
 </head>
 <body>
@@ -37,7 +37,7 @@
 
     <nav id="section-navigation" class="section-navigation" aria-label="Navigasi halaman utama">
       <a href="/home" data-section-link="intro-section" aria-current="location">Beranda</a>
-      <a href="/warga" data-section-link="residents-section">Warga</a>
+      <a href="/warga">Warga</a>
       <a href="/berita" data-section-link="news-section" hidden>Berita</a>
       <a href="/kontak" data-section-link="contacts-section" hidden>Kontak</a>
     </nav>
@@ -73,7 +73,7 @@
     <div id="mobile-nav-menu" class="mobile-nav-menu" hidden>
     <nav id="mobile-section-navigation" class="mobile-section-navigation" aria-label="Navigasi halaman utama">
       <a href="/home" data-section-link="intro-section" aria-current="location">Beranda</a>
-      <a href="/warga" data-section-link="residents-section">Warga</a>
+      <a href="/warga">Warga</a>
       <a href="/berita" data-section-link="news-section" hidden>Berita</a>
       <a href="/kontak" data-section-link="contacts-section" hidden>Kontak</a>
     </nav>
@@ -95,30 +95,6 @@
         <p class="intro-description">Daftar warga yang telah berpulang, untuk membantu keluarga dan tetangga tetap saling terhubung.</p>
         <div class="intro-note"><span class="note-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></svg></span><span>Semoga almarhum dan almarhumah mendapat tempat terbaik.</span></div>
       </div>
-    </section>
-
-    <section id="residents-section" class="residents-section" aria-labelledby="residents-heading">
-      <div class="residents-section-heading" data-reveal="theme" data-reveal-index="0">
-        <div>
-          <p class="eyebrow">Informasi Warga</p>
-          <h2 id="residents-heading">Riwayat Iuran Warga</h2>
-        </div>
-        <p id="residents-total" class="residents-total" aria-live="polite"></p>
-      </div>
-      <p class="residents-hint">Lihat ringkasan setoran yang telah terverifikasi. Data pribadi seperti NIK dan nomor kartu keluarga tidak ditampilkan.</p>
-      <div class="residents-toolbar">
-        <label class="search-box" for="residents-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path></svg>
-          <input id="residents-search" type="search" autocomplete="off" placeholder="Cari nama atau RT/RW">
-        </label>
-      </div>
-      <div id="residents-list" class="residents-list" aria-live="polite"></div>
-      <p id="residents-empty" class="residents-empty" hidden>Belum ada riwayat iuran terverifikasi yang dapat ditampilkan.</p>
-      <nav id="residents-pagination" class="residents-pagination" aria-label="Halaman daftar warga" hidden>
-        <button id="residents-previous" class="action-button" type="button">Sebelumnya</button>
-        <span id="residents-page-status" aria-live="polite"></span>
-        <button id="residents-next" class="action-button" type="button">Berikutnya</button>
-      </nav>
     </section>
 
     <section id="news-section" class="news-section" aria-labelledby="news-heading" hidden>

@@ -187,7 +187,6 @@ clearAdminTaskFragment();
 
 const publicSectionPaths = {
   "intro-section": "/home",
-  "residents-section": "/warga",
   "news-section": "/berita",
   "contacts-section": "/kontak",
 };
@@ -209,7 +208,6 @@ function restorePublicRoute() {
   if (/^\/berita\/[^/]+\/?$/.test(window.location.pathname) || (window.location.hash && newsArticleFromLocation())) return;
   const legacySection = {
     "intro-section": "intro-section",
-    "residents-section": "residents-section",
     "news-section": "news-section",
     "contacts-section": "contacts-section",
   }[decodeURIComponent(window.location.hash.slice(1)).toLowerCase()];
@@ -2550,7 +2548,6 @@ async function refreshRecords(forceRender = false) {
     const recordsUrl = isAdmin ? "/api/admin/records" : "/api/records";
     const [payload] = await Promise.all([
       request(recordsUrl), loadSettings(), loadNews(), loadContacts(),
-      ...(isAdmin ? [] : [loadPublicContributionHistory()]),
     ]);
     const recordsChanged = forceRender || payload !== lastRecordsPayload;
     if (recordsChanged) {

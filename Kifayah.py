@@ -55,7 +55,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-warga"
+APP_BUILD = "2026-W50-warga-page"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -4881,7 +4881,11 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		if path == "/maintenance.html":
 			self.send_error(404)
 			return
-		if path in ("/", "/admin", "/home", "/warga", "/berita", "/kontak", "/daftar-warga") or re.fullmatch(r"/berita/[^/]+/?", path):
+		# Halaman Warga sengaja berdiri sendiri (bukan section pada beranda),
+		# sama seperti /admin. URL tetap singkat dan dapat dibagikan.
+		if path == "/warga":
+			path = "/warga.html"
+		if path in ("/", "/admin", "/home", "/berita", "/kontak", "/daftar-warga") or re.fullmatch(r"/berita/[^/]+/?", path):
 			path = "/index.html"
 		relative = unquote(path).lstrip("/")
 		relative = self.resolve_stale_minified(relative)
@@ -4899,7 +4903,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			".webp": "image/webp",
 		}.get(target.suffix, "application/octet-stream")
 		body = target.read_bytes()
-		if relative == "index.html":
+		if relative in ("index.html", "warga.html"):
 			body = self.inject_brand_bootstrap(body)
 			body = self.inline_theme_pack(body)
 		# ETag dari isi file, sehingga peramban bisa menjawab 304 dengan
