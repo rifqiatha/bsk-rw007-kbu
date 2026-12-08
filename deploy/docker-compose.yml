@@ -8,6 +8,13 @@ services:
     environment:
       PORT: "8000"
       TZ: Asia/Jakarta
+      # Rahasia WhatsApp hanya dibaca dari .env di server CasaOS; jangan
+      # pernah masukkan nilainya ke compose atau commit Git.
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_ADMIN_PHONES: ${WHATSAPP_ADMIN_PHONES:-}
     # Hanya localhost agar wajib lewat reverse proxy (HTTPS).
     # Port host 8081 inilah yang harus diarahkan oleh reverse proxy
     # (lihat deploy/nginx-kifayah.conf).
