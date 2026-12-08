@@ -107,6 +107,27 @@ class WhatsAppCommandTests(unittest.TestCase):
         row = self.connection.execute("SELECT amount, method, status FROM contribution_payments").fetchone()
         self.assertEqual(tuple(row), (5000, "WhatsApp Pengelola", "Sedang Direview"))
 
+    def test_admin_two_month_contribution_splits_each_period(self):
+        result = self.command("62881080706410", "Krisna Wibowo 10.000 untuk 2 bulan")
+        self.assertIn("dibagi menjadi 2 bulan", result)
+        rows = self.connection.execute(
+            "SELECT period, amount, status FROM contribution_payments ORDER BY period"
+        ).fetchall()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row["amount"] for row in rows], [5000, 5000])
+        self.assertEqual([row["status"] for row in rows], ["Sedang Direview", "Sedang Direview"])
+
+    def test_two_month_contribution_requires_even_nominal(self):
+        result = self.command("62881080706410", "Krisna Wibowo 9.999 untuk 2 bulan")
+        self.assertIn("tidak dapat dibagi rata", result)
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 0)
+
+    def test_two_month_contribution_is_all_or_nothing_for_duplicate_period(self):
+        self.command("62881080706410", "Krisna Wibowo 10.000 untuk 2 bulan")
+        result = self.command("62881080706410", "Krisna Wibowo 10.000 untuk 2 bulan")
+        self.assertIn("Tidak ada periode lain yang dibuat", result)
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 2)
+
     def test_admin_short_expense_classifies_kafan(self):
         result = self.command("62881080706410", "200.000 untuk pembelian kain kafan 1 roll")
         self.assertIn("Pengeluaran BSK", result)

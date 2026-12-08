@@ -17,12 +17,22 @@ menentukan kategori pengeluaran secara wajar, lalu setiap catatan tetap dapat
 
 ```text
 Krisna Wibowo 5000
+Krisna Wibowo 10000 untuk 2 bulan
 200000 untuk pembelian kain kafan 1 roll
 ```
 
 Pesan pertama membuat iuran untuk warga bernama tepat `Krisna Wibowo`, dengan
-status **Sedang Direview**. Pesan kedua membuat pengeluaran pada tanggal hari
-itu dengan kategori **Pelayanan Kematian** karena terdapat kata `kafan`.
+status **Sedang Direview**. Pesan kedua membagi Rp10.000 secara rata menjadi
+dua setoran: **bulan server saat pesan diterima** dan **bulan berikutnya**,
+masing-masing Rp5.000. Bot menolak seluruh permintaan jika nominal tidak habis
+dibagi jumlah bulan, atau salah satu periode sudah tercatat; tidak ada catatan
+sebagian yang dibuat. Pesan ketiga membuat pengeluaran pada tanggal hari itu
+dengan kategori **Pelayanan Kematian** karena terdapat kata `kafan`.
+
+Untuk lebih dari dua periode, gunakan pola yang sama, misalnya `Krisna Wibowo
+15000 untuk 3 bulan`. Batasnya 2–12 bulan. Jika maksudnya hanya satu bulan,
+jangan menambahkan kata `untuk ... bulan`; misalnya `Krisna Wibowo 10000`
+tetap berarti satu setoran Rp10.000 untuk bulan berjalan.
 Pengeluaran selain kata kunci kematian, operasional, listrik, air, administrasi,
 ATK, atau konsumsi diberi kategori **Lainnya** agar bendahara dapat memeriksanya.
 
@@ -59,7 +69,41 @@ Saya atas nama Krisna Wibowo ingin melakukan pembayaran kifayah sebesar Rp 5,000
 
 Bot mencari nama warga aktif secara tepat, mengambil bulan dan tanggal dari waktu server, serta menyimpan setoran sebagai **Sedang Direview**. Nomor HP seluruh warga tidak perlu diisi untuk mode ini. Jika terdapat dua warga dengan nama yang sama, bot menolak pencatatan agar pengelola memilih warga yang tepat melalui panel Admin.
 
-> Gunakan chat pribadi bot. Pesan grup baru dapat digunakan setelah akun Meta Anda memperoleh dan mengonfigurasi Groups API resmi; webhook Cloud API biasa tidak boleh dianggap otomatis membaca semua grup.
+## Pesan dalam grup WhatsApp: keputusan yang aman
+
+Contoh bot grup yang sering beredar umumnya memakai otomasi **WhatsApp Web**
+(misalnya Baileys atau whatsapp-web.js) dengan QR login. Itu memang dapat
+membaca grup biasa, tetapi bukan Cloud API resmi. Jangan gunakan nomor BSK,
+nomor ketua, atau nomor pribadi warga untuk cara tersebut: sesi dapat putus,
+protokolnya berubah, dan nomor berisiko dibatasi. Cara itu tidak dipasang pada
+CasaOS Kifayah dan tidak layak menjadi jalur pencatatan kas.
+
+Jalur resmi yang dapat dipakai adalah **Meta Groups API**, dengan ketentuan
+yang tidak dapat dilewati oleh kode aplikasi ini:
+
+1. Akun bisnis harus memperoleh **Official Business Account (OBA)**.
+2. Nomor bisnis harus sudah berada di **Cloud API**, bukan nomor yang aktif di
+   aplikasi WhatsApp Business, dan bukan nomor test Meta.
+3. Buat grup melalui Groups API; grup lama yang dibuat dari aplikasi WhatsApp
+   tidak otomatis dapat dipasang sebagai grup bot. Bagikan tautan undangan
+   resmi kepada peserta.
+4. Daftarkan webhook `messages`, `group_lifecycle_update`,
+   `group_participants_update`, `group_settings_update`, dan
+   `group_status_update`, lalu sambungkan aplikasi ke Messaging Account.
+5. Setelah Meta mengirim `group_id`, konfigurasi bot dapat ditambahkan dan
+   diuji terlebih dahulu pada satu grup kecil.
+
+Groups API resmi dibatasi maksimal **8 peserta** dan memakai harga per pesan.
+Karena itu ia tidak memenuhi kebutuhan “gratis tanpa biaya tambahan” untuk
+grup RT/RW yang besar. Nomor lokal Indonesia dapat digunakan sebagai nomor
+bisnis Cloud API setelah onboarding Meta, tetapi tetap memerlukan SIM/layanan
+operator dan persetujuan Meta; tidak ada cara yang aman untuk menjamin bebas
+biaya atau bebas masa uji selamanya.
+
+Untuk kondisi BSK saat ini, gunakan chat pribadi nomor bot dan minta pengelola
+bernomor resmi meneruskan pencatatan. Integrasi grup sengaja belum diaktifkan
+sampai OBA dan nomor Cloud API produksi tersedia, supaya pesan grup tidak
+diam-diam gagal atau mencatat keuangan tanpa jejak yang dapat diverifikasi.
 
 ## Konfigurasi Meta dan CasaOS
 

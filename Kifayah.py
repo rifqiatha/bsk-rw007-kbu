@@ -57,7 +57,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-whatsapp-simple"
+APP_BUILD = "2026-W50-whatsapp-multiperiod"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3047,13 +3047,15 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		)
 		return f"Pengajuan iuran {period} sebesar Rp{amount:,} untuk {resident['full_name']} sudah dicatat dan menunggu verifikasi bendahara."
 
-	def create_whatsapp_operator_contribution(self, connection, phone, name, amount):
+	def create_whatsapp_operator_contribution(self, connection, phone, name, amount, month_count=1):
 		"""Catat iuran berdasarkan nama bila dikirim pengelola yang dipercaya."""
 		if phone not in self.whatsapp_admin_phones():
 			return "Pencatatan atas nama warga hanya dapat dikirim oleh nomor pengelola BSK yang terdaftar."
 		name_key = self.whatsapp_name_key(name)
-		if not name_key or not 1 <= amount <= 1_000_000_000:
+		if not name_key or not 1 <= amount <= 1_000_000_000 or not 1 <= month_count <= 12:
 			return "Nama atau nominal pembayaran tidak valid."
+		if amount % month_count:
+			return f"Nominal Rp{amount:,} tidak dapat dibagi rata ke {month_count} bulan. Gunakan nominal yang habis dibagi {month_count}."
 		matches = [
 			row for row in connection.execute("SELECT id, full_name, family_card_number FROM contribution_residents WHERE active = 1").fetchall()
 			if self.whatsapp_name_key(row["full_name"]) == name_key
@@ -3063,9 +3065,30 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		if len(matches) > 1:
 			return "Nama warga lebih dari satu. Pilih warga yang tepat melalui panel Admin."
 		now = datetime.now().astimezone()
-		return self.create_whatsapp_contribution(
-			connection, matches[0], now.strftime("%Y-%m"), now.date().isoformat(), amount,
-			f"Dikirim pengelola via WhatsApp pada {now:%Y-%m-%d %H:%M %Z}", "WhatsApp Pengelola",
+		resident = matches[0]
+		periods = []
+		for offset in range(month_count):
+			month_index = (now.year * 12 + (now.month - 1)) + offset
+			periods.append(f"{month_index // 12:04d}-{(month_index % 12) + 1:02d}")
+		key_sql, key_value = ("family_card_number", resident["family_card_number"]) if resident["family_card_number"] else ("resident_id", resident["id"])
+		existing_periods = [
+			period for period in periods
+			if connection.execute(f"SELECT 1 FROM contribution_payments WHERE {key_sql} = ? AND period = ?", (key_value, period)).fetchone()
+		]
+		if existing_periods:
+			return "Iuran tidak dicatat karena periode " + ", ".join(existing_periods) + " sudah tercatat. Tidak ada periode lain yang dibuat."
+		per_month = amount // month_count
+		note = f"Dikirim pengelola via WhatsApp pada {now:%Y-%m-%d %H:%M %Z}"
+		for period in periods:
+			connection.execute(
+				"INSERT INTO contribution_payments (resident_id, family_card_number, period, amount, paid_at, note, method, source, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'account', 'Sedang Direview')",
+				(resident["id"], resident["family_card_number"] or "", period, per_month, now.date().isoformat(), note[:500], "WhatsApp Pengelola"),
+			)
+		if month_count == 1:
+			return f"Pengajuan iuran {periods[0]} sebesar Rp{amount:,} untuk {resident['full_name']} sudah dicatat dan menunggu verifikasi bendahara."
+		return (
+			f"Pengajuan iuran {periods[0]} sampai {periods[-1]} sebesar Rp{amount:,} untuk {resident['full_name']} "
+			f"sudah dibagi menjadi {month_count} bulan (Rp{per_month:,}/bulan) dan menunggu verifikasi bendahara."
 		)
 
 	def whatsapp_expense_category(self, detail):
@@ -3194,6 +3217,20 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			if not amount_text:
 				return "Nama atau nominal pembayaran tidak valid."
 			return self.create_whatsapp_operator_contribution(connection, phone, operator_match.group("name"), int(amount_text))
+
+		# Untuk pembayaran sekaligus, jumlah bulan wajib disebutkan agar nominal
+		# tidak pernah ditebak sebagai satu periode. Contoh: "Krisna Wibowo
+		# 10000 untuk 2 bulan" akan menjadi dua setoran Rp5.000 (bulan ini dan
+		# bulan berikutnya), seluruhnya berstatus Sedang Direview.
+		multi_month_match = re.fullmatch(
+			r"\s*(?P<name>[A-Za-z][\w .,'-]{1,119}?)\s+(?:sebesar\s+)?(?:rp\.?\s*)?(?P<amount>[0-9][0-9.,]*)\s+(?:untuk|selama)\s+(?P<months>[2-9]|1[0-2])\s+bulan\s*[.!]?\s*",
+			text, flags=re.IGNORECASE,
+		)
+		if multi_month_match:
+			amount_text = re.sub(r"\D", "", multi_month_match.group("amount"))
+			return self.create_whatsapp_operator_contribution(
+				connection, phone, multi_month_match.group("name"), int(amount_text or 0), int(multi_month_match.group("months")),
+			)
 
 		# Format paling singkat untuk bendahara: "Krisna Wibowo 5000".
 		# Hanya nomor admin boleh menggunakan pencatatan berdasarkan nama, agar
