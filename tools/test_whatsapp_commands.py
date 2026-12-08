@@ -101,6 +101,15 @@ class WhatsAppCommandTests(unittest.TestCase):
         row = self.connection.execute("SELECT title, description, expense, category FROM finance_entries").fetchone()
         self.assertEqual(tuple(row), ("Pembelian Kain Kafan", "1 roll kain kafan", 200000, "Pelayanan Kematian"))
 
+    def test_webhook_source_must_match_configured_bot_phone(self):
+        with patch.dict(os.environ, {"WHATSAPP_PHONE_NUMBER_ID": "1500873523107629"}):
+            self.assertTrue(self.handler.whatsapp_matches_configured_phone({"metadata": {"phone_number_id": "1500873523107629"}}))
+            self.assertFalse(self.handler.whatsapp_matches_configured_phone({"metadata": {"phone_number_id": "123456123"}}))
+
+    def test_webhook_without_phone_metadata_remains_compatible(self):
+        with patch.dict(os.environ, {"WHATSAPP_PHONE_NUMBER_ID": "1500873523107629"}):
+            self.assertTrue(self.handler.whatsapp_matches_configured_phone({"messages": []}))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

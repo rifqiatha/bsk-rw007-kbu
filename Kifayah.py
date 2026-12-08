@@ -56,7 +56,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-whatsapp-operator"
+APP_BUILD = "2026-W50-whatsapp-source-check"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3015,6 +3015,18 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			if value.strip()
 		}
 
+	def whatsapp_matches_configured_phone(self, webhook_value):
+		"""Pastikan event memang dikirim untuk nomor Cloud API aplikasi ini.
+
+		Dashboard Meta dapat mengirim payload contoh dengan ``phone_number_id``
+		placeholder. Payload itu lolos signature, tetapi bukan pesan ke nomor bot
+		yang dikonfigurasi dan tidak boleh membuat catatan keuangan.
+		"""
+		configured_phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+		metadata = webhook_value.get("metadata", {}) if isinstance(webhook_value, dict) else {}
+		incoming_phone_id = str(metadata.get("phone_number_id", "")).strip() if isinstance(metadata, dict) else ""
+		return not configured_phone_id or not incoming_phone_id or hmac.compare_digest(incoming_phone_id, configured_phone_id)
+
 	def whatsapp_name_key(self, value):
 		"""Samakan kapital/titik/spasi nama tanpa memakai NIK atau nomor KK."""
 		return re.sub(r"[\W_]+", " ", str(value or "").casefold()).strip()
@@ -3076,9 +3088,14 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			self.send_json(400, {"error": "Webhook WhatsApp tidak valid."})
 			return
 		text_event_count = 0
+		source_mismatch_count = 0
 		for entry in payload.get("entry", []):
 			for change in entry.get("changes", []) if isinstance(entry, dict) else []:
 				value = change.get("value", {}) if isinstance(change, dict) else {}
+				if not self.whatsapp_matches_configured_phone(value):
+					source_mismatch_count += 1
+					print("Webhook WhatsApp dari phone_number_id yang bukan milik bot diabaikan.", flush=True)
+					continue
 				for message in value.get("messages", []) if isinstance(value, dict) else []:
 					if not isinstance(message, dict) or message.get("type") != "text":
 						continue
@@ -3098,7 +3115,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 						connection.execute("UPDATE whatsapp_webhook_events SET command = ?, outcome = ? WHERE message_id = ?", (command, outcome, message_id))
 					print(f"WhatsApp {command or 'PESAN'} {outcome} ({message_id[-8:]}).", flush=True)
 					self.whatsapp_send_text(phone, reply)
-		if not text_event_count:
+		if not text_event_count and not source_mismatch_count:
 			print("Webhook WhatsApp diterima tanpa pesan teks; tidak ada transaksi yang dibuat.", flush=True)
 		self.send_json(200, {"received": True})
 
