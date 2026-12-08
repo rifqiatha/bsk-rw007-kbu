@@ -55,7 +55,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-payment-history"
+APP_BUILD = "2026-W50-qris-upload"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -804,7 +804,7 @@ def _initialize_database(connection):
 			("donation_description", "Dukungan sukarela warga untuk membantu pengelolaan website Data Kifayah."),
 			("donation_recipient", ""), ("donation_dana", ""), ("donation_ovo", ""),
 			("donation_bank_name", ""), ("donation_bank_account", ""), ("donation_bank_holder", ""),
-			("donation_dana_link", ""), ("donation_ovo_link", ""), ("donation_bank_link", ""),
+			("donation_dana_link", ""), ("donation_ovo_link", ""), ("donation_bank_link", ""), ("donation_qris_image", ""),
 		),
 	)
 	theme_logo_targets = ("logo1", "logo2", "hero", "slideshow")
@@ -951,7 +951,7 @@ def get_settings(connection):
 	settings.setdefault("finance_opening_balance", "0")
 	for key in ("donation_recipient", "donation_dana", "donation_ovo", "donation_bank_name", "donation_bank_account", "donation_bank_holder"):
 		settings.setdefault(key, "")
-	for key in ("donation_dana_link", "donation_ovo_link", "donation_bank_link"):
+	for key in ("donation_dana_link", "donation_ovo_link", "donation_bank_link", "donation_qris_image"):
 		settings.setdefault(key, "")
 	for key in ("signature_date", "signature_maker_name", "signature_rt_name", "signature_lmk_name", "signature_rw_name", "signature_bsk_name", "signature_maker", "signature_rt", "signature_lmk", "signature_rw", "signature_bsk"):
 		settings.setdefault(key, "")
@@ -1043,7 +1043,7 @@ def delete_upload_if_unreferenced(connection, filename):
 	if not filename or Path(filename).name != filename:
 		return
 	reference = connection.execute(
-		"SELECT 1 FROM app_settings WHERE key IN ('site_icon', 'site_icon_2', 'theme_logo_logo1_light', 'theme_logo_logo1_dark', 'theme_logo_logo2_light', 'theme_logo_logo2_dark', 'theme_logo_hero_light', 'theme_logo_hero_dark', 'theme_logo_slideshow_light', 'theme_logo_slideshow_dark', 'hero_image', 'export_logo_1', 'export_logo_2') AND value = ? "
+		"SELECT 1 FROM app_settings WHERE key IN ('site_icon', 'site_icon_2', 'theme_logo_logo1_light', 'theme_logo_logo1_dark', 'theme_logo_logo2_light', 'theme_logo_logo2_dark', 'theme_logo_hero_light', 'theme_logo_hero_dark', 'theme_logo_slideshow_light', 'theme_logo_slideshow_dark', 'hero_image', 'export_logo_1', 'export_logo_2', 'donation_qris_image') AND value = ? "
 		"UNION ALL SELECT 1 FROM records WHERE portrait_file = ? "
 		"UNION ALL SELECT 1 FROM news_articles WHERE image_file = ? "
 		"UNION ALL SELECT 1 FROM admin_users WHERE photo_file = ? "
@@ -2307,9 +2307,9 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			kind = payload.get("kind")
 			content_type = payload.get("content_type")
 			encoded = payload.get("content_base64")
-			if kind not in ("site_icon", "site_logos", "theme_logo", "export_logo", "hero_image", "portrait", "user_avatar", "contribution_resident", "signature"):
+			if kind not in ("site_icon", "site_logos", "theme_logo", "export_logo", "hero_image", "donation_qris", "portrait", "user_avatar", "contribution_resident", "signature"):
 				raise ValueError("Jenis gambar tidak dikenal.")
-			if kind in ("site_icon", "site_logos", "theme_logo", "export_logo", "hero_image") and "media" not in self.current_admin["permissions"]:
+			if kind in ("site_icon", "site_logos", "theme_logo", "export_logo", "hero_image", "donation_qris") and "media" not in self.current_admin["permissions"]:
 				self.send_json(403, {"error": "Akun Anda tidak memiliki izin mengubah tampilan situs."})
 				return
 			if kind == "portrait" and not ({"family", "media"} & set(self.current_admin["permissions"])):
@@ -2447,6 +2447,9 @@ class KifayahHandler(BaseHTTPRequestHandler):
 				elif kind == "export_logo":
 					setting_key = f"export_logo_{site_icon_slot}"
 					url = ""
+				elif kind == "donation_qris":
+					setting_key = "donation_qris_image"
+					url = "/media/donation-qris"
 				else:
 					setting_key = kind
 					url = "/media/hero"
@@ -2724,7 +2727,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		try:
 			payload = self.read_json()
 			kind = payload.get("kind")
-			if kind not in ("site_icon", "theme_logo", "export_logo", "hero_image", "portrait", "news_image", "user_avatar", "contribution_resident", "signature"):
+			if kind not in ("site_icon", "theme_logo", "export_logo", "hero_image", "donation_qris", "portrait", "news_image", "user_avatar", "contribution_resident", "signature"):
 				raise ValueError("Jenis media tidak dikenal.")
 			slot = payload.get("slot", 1)
 			if kind in ("site_icon", "theme_logo", "export_logo") and (type(slot) is not int or slot not in (1, 2)):
@@ -2740,7 +2743,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			self.send_json(400, {"error": str(error)})
 			return
 		permissions = set(self.current_admin["permissions"])
-		if kind in ("site_icon", "theme_logo", "export_logo", "hero_image", "signature") and "media" not in permissions:
+		if kind in ("site_icon", "theme_logo", "export_logo", "hero_image", "donation_qris", "signature") and "media" not in permissions:
 			self.send_json(403, {"error": "Akun Anda tidak memiliki izin mengubah tampilan situs."})
 			return
 		if kind == "portrait" and not ({"family", "media"} & permissions):
@@ -2756,11 +2759,11 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			self.send_json(403, {"error": "Akun Anda tidak memiliki izin mengelola foto warga iuran."})
 			return
 		with connect_database() as connection:
-			if kind in ("site_icon", "theme_logo", "export_logo", "hero_image"):
+			if kind in ("site_icon", "theme_logo", "export_logo", "hero_image", "donation_qris"):
 				setting_key = (
 					("site_icon" if slot == 1 else "site_icon_2") if kind == "site_icon"
 					else (f"theme_logo_{theme_logo_target}_{'light' if slot == 1 else 'dark'}") if kind == "theme_logo"
-					else (f"export_logo_{slot}" if kind == "export_logo" else "hero_image")
+					else (f"export_logo_{slot}" if kind == "export_logo" else ("donation_qris_image" if kind == "donation_qris" else "hero_image"))
 				)
 				row = connection.execute("SELECT value FROM app_settings WHERE key = ?", (setting_key,)).fetchone()
 				filename = row["value"] if row else ""
@@ -4766,6 +4769,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 				"donation_dana_link": settings.get("donation_dana_link", ""),
 				"donation_ovo_link": settings.get("donation_ovo_link", ""),
 				"donation_bank_link": settings.get("donation_bank_link", ""),
+				"donation_qris_ready": stored_image_exists(settings.get("donation_qris_image", "")),
 			})
 			return
 		if path == "/favicon.ico":
@@ -4923,6 +4927,10 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			# Cadangan BSK adalah aset aplikasi, bukan berkas unggahan.
 			self.send_bytes(logo_path.read_bytes(), "image/webp", "public, max-age=3600")
 			return
+		if path == "/media/donation-qris":
+			with connect_database() as connection:
+				filename = get_settings(connection).get("donation_qris_image", "")
+			return self.send_stored_media(filename)
 		if path == "/maintenance.html":
 			self.send_error(404)
 			return

@@ -12,8 +12,8 @@
   <noscript><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet"></noscript>
   <link id="dynamic-favicon" rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/theme.css">
-  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=finance-table-r1">
-  <script src="/app.min.js?v=2026-W50&amp;asset=finance-table-r1" defer></script>
+  <link rel="stylesheet" href="/styles.min.css?v=2026-W50&amp;asset=qris-upload-r1">
+  <script src="/app.min.js?v=2026-W50&amp;asset=qris-upload-r1" defer></script>
   <script type="module" src="/reveal.min.js"></script>
 </head>
 <body>
@@ -1082,10 +1082,19 @@
                 <div class="settings-actions"><button class="primary-button" type="submit">Simpan Dana Apresiasi <span aria-hidden="true">→</span></button>
                 <button id="clear-donation-settings-button" class="text-button" type="button">Hapus Teks Dana Apresiasi</button></div>
               </form>
+              <form id="donation-qris-form" class="form-stack donation-qris-admin-form">
+                <h3>Gambar QRIS</h3>
+                <p class="form-hint">Opsional. Unggah PNG, JPG, atau WebP maksimal 5 MB agar warga dapat memindai QRIS langsung, selain memakai tautan.</p>
+                <label class="file-upload-field"><span>Pilih gambar QRIS</span><input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label>
+                <div id="donation-qris-preview" class="donation-qris-preview" hidden><img id="donation-qris-preview-image" alt="Pratinjau QRIS"></div>
+                <p id="donation-qris-status" class="form-hint" aria-live="polite"></p>
+                <p id="donation-qris-error" class="form-error" role="alert"></p>
+                <div class="settings-actions"><button class="primary-button" type="submit">Simpan Gambar QRIS <span aria-hidden="true">→</span></button><button id="delete-donation-qris-button" class="text-button" type="button" hidden>Hapus Gambar QRIS</button></div>
+              </form>
               <section id="export-letterhead-section" class="export-letterhead-section" aria-labelledby="export-letterhead-title">
                 <h3 id="export-letterhead-title">Kop Ekspor</h3>
                 <p class="form-hint">Logo dan teks ini hanya digunakan pada sheet Data BSK saat ekspor. Gambar maksimal 5 MB.</p>
-                <div class="field-row">
+                <div class="export-logo-upload-grid">
                   <form id="export-logo-1-form" class="form-stack">
                     <label>Logo Sebelah Kiri<input name="image" type="file" accept="image/png,image/jpeg,image/webp" required></label>
                     <p id="export-logo-1-status" class="form-hint"></p>
