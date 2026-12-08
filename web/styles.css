@@ -1158,7 +1158,9 @@ dialog.print-preview-panel { position: fixed; top: 50%; left: 50%; margin: 0; tr
 .export-logo-upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .export-logo-upload-grid .form-stack { height: 100%; padding: 18px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
 .export-logo-upload-grid .settings-actions { margin-top: auto; }
-.donation-qris-admin-form { padding: 18px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
+.donation-qris-inline { display: grid; gap: 10px; padding: 16px; border: var(--tp-bw) solid var(--line); border-radius: var(--radius-control); background: var(--surface-soft); }
+.donation-qris-inline h4 { margin: 0 0 4px; color: var(--ink); font-size: calc((15px) * var(--site-font-scale, 1)); }
+.donation-qris-inline .form-hint { margin: 0; }
 .donation-qris-preview { display: grid; justify-items: start; }
 .donation-qris-preview img { width: min(100%, 220px); aspect-ratio: 1; border: var(--tp-bw) solid var(--line); border-radius: 12px; object-fit: contain; background: #fff; }
 .finance-contribution-table { min-width: 760px; table-layout: fixed; }

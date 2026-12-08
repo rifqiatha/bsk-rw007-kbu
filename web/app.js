@@ -7509,33 +7509,30 @@ donationSettingsForm.addEventListener("input", () => {
 donationSettingsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const errorElement = document.querySelector("#donation-settings-error");
+  const qrisError = document.querySelector("#donation-qris-error");
   errorElement.textContent = "";
-  const values = Object.fromEntries(new FormData(donationSettingsForm));
+  qrisError.textContent = "";
+  const formData = new FormData(donationSettingsForm);
+  const qrisImage = formData.get("qris_image");
+  formData.delete("qris_image");
+  const values = Object.fromEntries(formData);
   try {
     await request("/api/settings", {
       method: "POST",
       body: JSON.stringify({ rt_count: settings.rt_count, rw_count: settings.rw_count, ...values }),
     });
+    if (qrisImage instanceof File && qrisImage.size) await uploadImage(qrisImage, "donation_qris");
     delete donationSettingsForm.dataset.dirty;
+    donationSettingsForm.elements.qris_image.value = "";
     await loadSettings();
   } catch (error) {
-    errorElement.textContent = error.message;
+    (qrisImage instanceof File && qrisImage.size ? qrisError : errorElement).textContent = error.message;
   }
 });
 document.querySelector("#clear-donation-settings-button").addEventListener("click", () => {
   clearTextSettings(donationSettingsForm,
     ["donation_title", "donation_description", "donation_recipient", "donation_dana", "donation_ovo", "donation_bank_name", "donation_bank_account", "donation_bank_holder", "donation_dana_link", "donation_ovo_link", "donation_bank_link"],
     document.querySelector("#donation-settings-error"), "Hapus seluruh teks dan informasi Dana Apresiasi?");
-});
-const donationQrisForm = document.querySelector("#donation-qris-form");
-donationQrisForm?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const error = document.querySelector("#donation-qris-error");
-  const file = donationQrisForm.elements.image.files[0];
-  error.textContent = "";
-  if (!file) { error.textContent = "Pilih gambar QRIS terlebih dahulu."; return; }
-  try { await uploadImage(file, "donation_qris"); donationQrisForm.reset(); await loadSettings(); }
-  catch (uploadError) { error.textContent = uploadError.message; }
 });
 document.querySelector("#delete-donation-qris-button")?.addEventListener("click", async () => {
   const error = document.querySelector("#donation-qris-error");
