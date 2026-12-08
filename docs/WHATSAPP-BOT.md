@@ -24,9 +24,11 @@ Krisna Wibowo 10000 untuk 2 bulan
 Pesan pertama membuat iuran untuk warga bernama tepat `Krisna Wibowo`, dengan
 status **Sedang Direview**. Pesan kedua membagi Rp10.000 secara rata menjadi
 dua setoran: **bulan server saat pesan diterima** dan **bulan berikutnya**,
-masing-masing Rp5.000. Bot menolak seluruh permintaan jika nominal tidak habis
-dibagi jumlah bulan, atau salah satu periode sudah tercatat; tidak ada catatan
-sebagian yang dibuat. Pesan ketiga membuat pengeluaran pada tanggal hari itu
+dengan nominal masing-masing Rp5.000. Jika salah satu periode sudah tercatat,
+bot **melewati periode tersebut** dan tetap membuat semua periode lain yang
+masih kosong untuk verifikasi. Balasan bot menyebutkan periode yang dibuat dan
+periode yang dilewati. Jika semua periodenya sudah ada, tidak ada catatan baru.
+Bot tetap menolak nominal yang tidak habis dibagi jumlah bulan. Pesan ketiga membuat pengeluaran pada tanggal hari itu
 dengan kategori **Pelayanan Kematian** karena terdapat kata `kafan`.
 
 Untuk lebih dari dua periode, gunakan pola yang sama, misalnya `Krisna Wibowo

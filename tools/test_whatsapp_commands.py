@@ -122,10 +122,16 @@ class WhatsAppCommandTests(unittest.TestCase):
         self.assertIn("tidak dapat dibagi rata", result)
         self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 0)
 
-    def test_two_month_contribution_is_all_or_nothing_for_duplicate_period(self):
+    def test_two_month_contribution_creates_missing_period_when_current_exists(self):
+        self.command("62881080706410", "Krisna Wibowo 5.000")
+        result = self.command("62881080706410", "Krisna Wibowo 10.000 untuk 2 bulan")
+        self.assertIn("dilewati karena sudah tercatat", result)
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 2)
+
+    def test_two_month_contribution_rejects_only_when_all_periods_exist(self):
         self.command("62881080706410", "Krisna Wibowo 10.000 untuk 2 bulan")
         result = self.command("62881080706410", "Krisna Wibowo 10.000 untuk 2 bulan")
-        self.assertIn("Tidak ada periode lain yang dibuat", result)
+        self.assertIn("seluruh periode", result)
         self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 2)
 
     def test_admin_short_expense_classifies_kafan(self):

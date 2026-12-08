@@ -3075,17 +3075,23 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			period for period in periods
 			if connection.execute(f"SELECT 1 FROM contribution_payments WHERE {key_sql} = ? AND period = ?", (key_value, period)).fetchone()
 		]
-		if existing_periods:
-			return "Iuran tidak dicatat karena periode " + ", ".join(existing_periods) + " sudah tercatat. Tidak ada periode lain yang dibuat."
+		new_periods = [period for period in periods if period not in existing_periods]
+		if not new_periods:
+			return "Iuran tidak dicatat karena seluruh periode " + ", ".join(existing_periods) + " sudah tercatat."
 		per_month = amount // month_count
 		note = f"Dikirim pengelola via WhatsApp pada {now:%Y-%m-%d %H:%M %Z}"
-		for period in periods:
+		for period in new_periods:
 			connection.execute(
 				"INSERT INTO contribution_payments (resident_id, family_card_number, period, amount, paid_at, note, method, source, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'account', 'Sedang Direview')",
 				(resident["id"], resident["family_card_number"] or "", period, per_month, now.date().isoformat(), note[:500], "WhatsApp Pengelola"),
 			)
 		if month_count == 1:
 			return f"Pengajuan iuran {periods[0]} sebesar Rp{amount:,} untuk {resident['full_name']} sudah dicatat dan menunggu verifikasi bendahara."
+		if existing_periods:
+			return (
+				f"Pengajuan iuran untuk periode baru {', '.join(new_periods)} sebesar Rp{per_month:,}/bulan untuk {resident['full_name']} "
+				f"sudah dicatat dan menunggu verifikasi bendahara. Periode {', '.join(existing_periods)} dilewati karena sudah tercatat."
+			)
 		return (
 			f"Pengajuan iuran {periods[0]} sampai {periods[-1]} sebesar Rp{amount:,} untuk {resident['full_name']} "
 			f"sudah dibagi menjadi {month_count} bulan (Rp{per_month:,}/bulan) dan menunggu verifikasi bendahara."
