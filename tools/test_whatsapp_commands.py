@@ -110,6 +110,12 @@ class WhatsAppCommandTests(unittest.TestCase):
         with patch.dict(os.environ, {"WHATSAPP_PHONE_NUMBER_ID": "1500873523107629"}):
             self.assertTrue(self.handler.whatsapp_matches_configured_phone({"messages": []}))
 
+    def test_graph_version_uses_safe_default(self):
+        with patch.dict(os.environ, {"WHATSAPP_GRAPH_API_VERSION": "not-a-version"}):
+            self.assertEqual(self.handler.whatsapp_graph_api_version(), "v27.0")
+        with patch.dict(os.environ, {"WHATSAPP_GRAPH_API_VERSION": "v27.0"}):
+            self.assertEqual(self.handler.whatsapp_graph_api_version(), "v27.0")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

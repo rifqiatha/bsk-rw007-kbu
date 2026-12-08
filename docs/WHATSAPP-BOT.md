@@ -53,6 +53,7 @@ WHATSAPP_APP_SECRET=<app-secret-meta>
 WHATSAPP_ACCESS_TOKEN=<token-sistem-meta>
 WHATSAPP_PHONE_NUMBER_ID=<id-nomor-meta>
 WHATSAPP_ADMIN_PHONES=62812xxxxxxx,62813xxxxxxx
+WHATSAPP_GRAPH_API_VERSION=v27.0
 ```
 
 5. Setelah rilis baru, perbarui container:

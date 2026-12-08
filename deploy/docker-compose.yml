@@ -15,6 +15,7 @@ services:
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
       WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
       WHATSAPP_ADMIN_PHONES: ${WHATSAPP_ADMIN_PHONES:-}
+      WHATSAPP_GRAPH_API_VERSION: ${WHATSAPP_GRAPH_API_VERSION:-v27.0}
     # Hanya localhost agar wajib lewat reverse proxy (HTTPS).
     # Port host 8081 inilah yang harus diarahkan oleh reverse proxy
     # (lihat deploy/nginx-kifayah.conf).

@@ -13,6 +13,7 @@ import sqlite3
 import sys
 import threading
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from datetime import date, datetime, timedelta, timezone
 from html import escape
@@ -56,7 +57,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-whatsapp-source-check"
+APP_BUILD = "2026-W50-whatsapp-diagnostics"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3027,6 +3028,11 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		incoming_phone_id = str(metadata.get("phone_number_id", "")).strip() if isinstance(metadata, dict) else ""
 		return not configured_phone_id or not incoming_phone_id or hmac.compare_digest(incoming_phone_id, configured_phone_id)
 
+	def whatsapp_graph_api_version(self):
+		"""Ambil versi Graph API yang valid tanpa menerima URL/teks sembarang."""
+		version = os.environ.get("WHATSAPP_GRAPH_API_VERSION", "v27.0").strip()
+		return version if re.fullmatch(r"v\d+\.\d+", version) else "v27.0"
+
 	def whatsapp_name_key(self, value):
 		"""Samakan kapital/titik/spasi nama tanpa memakai NIK atau nomor KK."""
 		return re.sub(r"[\W_]+", " ", str(value or "").casefold()).strip()
@@ -3049,12 +3055,21 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			return False
 		payload = json.dumps({"messaging_product": "whatsapp", "to": recipient, "type": "text", "text": {"body": text}}).encode("utf-8")
 		request = Request(
-			f"https://graph.facebook.com/v25.0/{phone_id}/messages", data=payload,
+			f"https://graph.facebook.com/{self.whatsapp_graph_api_version()}/{phone_id}/messages", data=payload,
 			headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}, method="POST",
 		)
 		try:
 			with urlopen(request, timeout=12):
 				return True
+		except HTTPError as error:
+			# Isi respons Meta berguna untuk diagnosis izin/token/nomor, tetapi
+			# tidak pernah memuat access token sehingga aman untuk log CasaOS.
+			try:
+				detail = error.read().decode("utf-8", "replace")[:600]
+			except OSError:
+				detail = ""
+			print(f"WhatsApp reply gagal HTTP {error.code}: {detail}", flush=True)
+			return False
 		except OSError as error:
 			# Webhook tetap sukses agar Meta tidak mengirim ulang transaksi hanya
 			# karena balasan teks sedang gagal.
