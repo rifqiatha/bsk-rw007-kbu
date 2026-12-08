@@ -28,6 +28,18 @@ Urutan: `KELUAR#TANGGAL#NOMINAL#KATEGORI#JUDUL#CATATAN`. Kategori hanya `Operasi
 
 Format lama tetap didukung untuk kompatibilitas, tetapi gunakan format di atas mulai sekarang. Karakter `#` tidak boleh dipakai dalam judul maupun catatan.
 
+### Mode satu nomor pengelola
+
+Warga dapat menyampaikan permintaan kepada pengelola terlebih dahulu. Pengelola yang nomornya terdaftar pada `WHATSAPP_ADMIN_PHONES` kemudian meneruskan kalimat berikut ke chat pribadi nomor bot:
+
+```text
+Saya atas nama Krisna Wibowo ingin melakukan pembayaran kifayah sebesar Rp 5,000, tolong diproses
+```
+
+Bot mencari nama warga aktif secara tepat, mengambil bulan dan tanggal dari waktu server, serta menyimpan setoran sebagai **Sedang Direview**. Nomor HP seluruh warga tidak perlu diisi untuk mode ini. Jika terdapat dua warga dengan nama yang sama, bot menolak pencatatan agar pengelola memilih warga yang tepat melalui panel Admin.
+
+> Gunakan chat pribadi bot. Pesan grup baru dapat digunakan setelah akun Meta Anda memperoleh dan mengonfigurasi Groups API resmi; webhook Cloud API biasa tidak boleh dianggap otomatis membaca semua grup.
+
 ## Konfigurasi Meta dan CasaOS
 
 1. Buat aplikasi Meta, tambahkan produk **WhatsApp**, dan gunakan nomor Business khusus bot.

@@ -56,7 +56,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-whatsapp-audit"
+APP_BUILD = "2026-W50-whatsapp-operator"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3008,6 +3008,27 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			digits = "62" + digits[1:]
 		return digits
 
+	def whatsapp_admin_phones(self):
+		return {
+			self.whatsapp_phone(value)
+			for value in os.environ.get("WHATSAPP_ADMIN_PHONES", "").split(",")
+			if value.strip()
+		}
+
+	def whatsapp_name_key(self, value):
+		"""Samakan kapital/titik/spasi nama tanpa memakai NIK atau nomor KK."""
+		return re.sub(r"[\W_]+", " ", str(value or "").casefold()).strip()
+
+	def create_whatsapp_contribution(self, connection, resident, period, paid_at, amount, note, method):
+		key_sql, key_value = ("family_card_number", resident["family_card_number"]) if resident["family_card_number"] else ("resident_id", resident["id"])
+		if connection.execute(f"SELECT 1 FROM contribution_payments WHERE {key_sql} = ? AND period = ?", (key_value, period)).fetchone():
+			return "Iuran untuk periode tersebut sudah tercatat."
+		connection.execute(
+			"INSERT INTO contribution_payments (resident_id, family_card_number, period, amount, paid_at, note, method, source, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'account', 'Sedang Direview')",
+			(resident["id"], resident["family_card_number"] or "", period, amount, paid_at, note[:500], method),
+		)
+		return f"Pengajuan iuran {period} sebesar Rp{amount:,} untuk {resident['full_name']} sudah dicatat dan menunggu verifikasi bendahara."
+
 	def whatsapp_send_text(self, recipient, text):
 		"""Balas pesan hanya bila konfigurasi Cloud API lengkap tersedia."""
 		token = os.environ.get("WHATSAPP_ACCESS_TOKEN", "").strip()
@@ -3082,6 +3103,38 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		self.send_json(200, {"received": True})
 
 	def process_whatsapp_command(self, connection, phone, text):
+		# Mode bendahara: warga cukup menghubungi pengelola. Hanya nomor yang
+		# ditetapkan sebagai admin boleh meneruskan kalimat ini ke bot, sehingga
+		# nama warga tidak dapat dipakai sembarang orang untuk membuat tagihan.
+		operator_match = re.fullmatch(
+			r"\s*(?:@admin\s+)?(?:saya\s+atas\s+nama\s+)?(?P<name>[\w .,'-]{2,120}?)\s+ingin\s+melakukan\s+pembayaran(?:\s+kifayah)?\s+sebesar\s+rp\.?\s*(?P<amount>[0-9][0-9.,]*)(?:\s*,?\s*tolong\s+diproses)?\s*[.!]?\s*",
+			text,
+			flags=re.IGNORECASE,
+		)
+		if operator_match:
+			if phone not in self.whatsapp_admin_phones():
+				return "Pencatatan atas nama warga hanya dapat dikirim oleh nomor pengelola BSK yang terdaftar."
+			name_key = self.whatsapp_name_key(operator_match.group("name"))
+			amount_text = re.sub(r"\D", "", operator_match.group("amount"))
+			if not name_key or not amount_text:
+				return "Nama atau nominal pembayaran tidak valid."
+			amount = int(amount_text)
+			if not 1 <= amount <= 1_000_000_000:
+				return "Nominal iuran tidak valid."
+			matches = [
+				row for row in connection.execute("SELECT id, full_name, family_card_number FROM contribution_residents WHERE active = 1").fetchall()
+				if self.whatsapp_name_key(row["full_name"]) == name_key
+			]
+			if not matches:
+				return "Nama warga tidak ditemukan. Periksa ejaan nama pada Data Kartu Keluarga."
+			if len(matches) > 1:
+				return "Nama warga lebih dari satu. Gunakan format IURAN lengkap melalui panel Admin agar warga yang dipilih tepat."
+			now = datetime.now().astimezone()
+			return self.create_whatsapp_contribution(
+				connection, matches[0], now.strftime("%Y-%m"), now.date().isoformat(), amount,
+				f"Dikirim pengelola via WhatsApp pada {now:%Y-%m-%d %H:%M %Z}", "WhatsApp Pengelola",
+			)
+
 		parts = [part.strip() for part in text.split("#")]
 		command = parts[0].upper() if parts else ""
 		if command == "IURAN" and len(parts) in (4, 5):
@@ -3106,17 +3159,11 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			resident = next((row for row in residents if self.whatsapp_phone(row["phone"]) == phone), None)
 			if not resident:
 				return "Nomor WhatsApp ini belum cocok dengan nomor HP warga pada Data Kartu Keluarga. Hubungi pengurus BSK."
-			key_sql, key_value = ("family_card_number", resident["family_card_number"]) if resident["family_card_number"] else ("resident_id", resident["id"])
-			if connection.execute(f"SELECT 1 FROM contribution_payments WHERE {key_sql} = ? AND period = ?", (key_value, period)).fetchone():
-				return "Iuran untuk periode tersebut sudah tercatat."
-			connection.execute(
-				"INSERT INTO contribution_payments (resident_id, family_card_number, period, amount, paid_at, note, method, source, status) VALUES (?, ?, ?, ?, ?, ?, 'WhatsApp', 'account', 'Sedang Direview')",
-				(resident["id"], resident["family_card_number"] or "", period, amount, paid_at, note[:500] or "Pengajuan melalui WhatsApp"),
+			return self.create_whatsapp_contribution(
+				connection, resident, period, paid_at, amount, note or "Pengajuan melalui WhatsApp", "WhatsApp",
 			)
-			return f"Pengajuan iuran {period} sebesar Rp{amount:,} untuk {resident['full_name']} sudah dicatat dan menunggu verifikasi bendahara."
 		if command == "KELUAR" and len(parts) in (5, 6):
-			admins = {self.whatsapp_phone(value) for value in os.environ.get("WHATSAPP_ADMIN_PHONES", "").split(",") if value.strip()}
-			if phone not in admins:
+			if phone not in self.whatsapp_admin_phones():
 				return "Nomor ini tidak berwenang mencatat pengeluaran BSK."
 			if len(parts) == 6:
 				entry_date, amount_text, category, title, note = parts[1:]

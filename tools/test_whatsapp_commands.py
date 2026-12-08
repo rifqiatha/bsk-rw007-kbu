@@ -1,0 +1,106 @@
+"""Pengujian jalur perintah WhatsApp tanpa token atau koneksi Meta."""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import Kifayah
+
+
+class WhatsAppCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.original_database = Kifayah.DATABASE
+        self.original_schema_database = Kifayah.SCHEMA_DATABASE
+        Kifayah.DATABASE = Path(self.temp_dir.name) / "kifayah-test.sqlite3"
+        Kifayah.SCHEMA_DATABASE = None
+        self.addCleanup(self.restore_database)
+        self.connection = Kifayah.connect_database()
+        self.addCleanup(self.connection.close)
+        self.connection.execute(
+            "INSERT INTO households (family_card_number, head_name, rt, rw, address, members_json) VALUES (?, ?, ?, ?, ?, ?)",
+            ("3173070701093348", "KRISNA WIBOWO", "009", "007", "", "[]"),
+        )
+        self.connection.execute(
+            "INSERT INTO contribution_residents (full_name, family_card_number, phone, active) VALUES (?, ?, ?, 1)",
+            ("KRISNA WIBOWO", "3173070701093348", "628111111111"),
+        )
+        self.handler = object.__new__(Kifayah.KifayahHandler)
+        self.environment = patch.dict(os.environ, {"WHATSAPP_ADMIN_PHONES": "62881080706410"})
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+
+    def restore_database(self):
+        Kifayah.DATABASE = self.original_database
+        Kifayah.SCHEMA_DATABASE = self.original_schema_database
+
+    def command(self, phone, text):
+        return self.handler.process_whatsapp_command(self.connection, phone, text)
+
+    def test_admin_natural_language_records_matching_resident(self):
+        result = self.command(
+            "62881080706410",
+            "Saya atas nama Krisna Wibowo ingin melakukan pembayaran kifayah sebesar Rp 5,000, tolong diproses",
+        )
+        self.assertIn("Pengajuan iuran", result)
+        row = self.connection.execute(
+            "SELECT resident_id, amount, source, status, method, period, paid_at FROM contribution_payments"
+        ).fetchone()
+        self.assertEqual(row["amount"], 5000)
+        self.assertEqual(row["source"], "account")
+        self.assertEqual(row["status"], "Sedang Direview")
+        self.assertEqual(row["method"], "WhatsApp Pengelola")
+        self.assertRegex(row["period"], r"^\d{4}-(0[1-9]|1[0-2])$")
+        self.assertRegex(row["paid_at"], r"^\d{4}-\d{2}-\d{2}$")
+
+    def test_natural_language_rejects_non_admin(self):
+        result = self.command(
+            "628822222222",
+            "Saya atas nama Krisna Wibowo ingin melakukan pembayaran kifayah sebesar Rp 5,000, tolong diproses",
+        )
+        self.assertIn("nomor pengelola", result)
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 0)
+
+    def test_natural_language_rejects_ambiguous_name(self):
+        self.connection.execute(
+            "INSERT INTO households (family_card_number, head_name, rt, rw, address, members_json) VALUES (?, ?, ?, ?, ?, ?)",
+            ("3173070701093349", "KRISNA WIBOWO", "010", "007", "", "[]"),
+        )
+        self.connection.execute(
+            "INSERT INTO contribution_residents (full_name, family_card_number, phone, active) VALUES (?, ?, ?, 1)",
+            ("KRISNA WIBOWO", "3173070701093349", "628133333333"),
+        )
+        result = self.command(
+            "62881080706410",
+            "Saya atas nama Krisna Wibowo ingin melakukan pembayaran kifayah sebesar Rp 5,000, tolong diproses",
+        )
+        self.assertIn("lebih dari satu", result)
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 0)
+
+    def test_iuran_template_matches_sender_phone(self):
+        result = self.command("628111111111", "IURAN#2026-12#2026-12-08#5000#Transfer QRIS")
+        self.assertIn("Pengajuan iuran", result)
+        self.assertEqual(self.connection.execute("SELECT amount FROM contribution_payments").fetchone()[0], 5000)
+
+    def test_duplicate_period_is_not_recorded_twice(self):
+        self.command("628111111111", "IURAN#2026-12#2026-12-08#5000#Transfer QRIS")
+        result = self.command("628111111111", "IURAN#2026-12#2026-12-08#5000#Transfer QRIS")
+        self.assertIn("sudah tercatat", result)
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM contribution_payments").fetchone()[0], 1)
+
+    def test_admin_expense_uses_form_fields(self):
+        result = self.command(
+            "62881080706410",
+            "KELUAR#2026-12-08#200000#Pelayanan Kematian#Pembelian Kain Kafan#1 roll kain kafan",
+        )
+        self.assertIn("Pengeluaran BSK", result)
+        row = self.connection.execute("SELECT title, description, expense, category FROM finance_entries").fetchone()
+        self.assertEqual(tuple(row), ("Pembelian Kain Kafan", "1 roll kain kafan", 200000, "Pelayanan Kematian"))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
