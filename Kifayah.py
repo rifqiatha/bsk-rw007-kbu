@@ -56,7 +56,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-whatsapp-webhook"
+APP_BUILD = "2026-W50-whatsapp-audit"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -552,8 +552,13 @@ def _initialize_database(connection):
 	)
 	connection.execute(
 		"CREATE TABLE IF NOT EXISTS whatsapp_webhook_events ("
-		"message_id TEXT PRIMARY KEY, received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+		"message_id TEXT PRIMARY KEY, command TEXT NOT NULL DEFAULT '', "
+		"outcome TEXT NOT NULL DEFAULT '', received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
 	)
+	webhook_event_columns = {row["name"] for row in connection.execute("PRAGMA table_info(whatsapp_webhook_events)")}
+	for name, definition in {"command": "TEXT NOT NULL DEFAULT ''", "outcome": "TEXT NOT NULL DEFAULT ''"}.items():
+		if name not in webhook_event_columns:
+			connection.execute(f"ALTER TABLE whatsapp_webhook_events ADD COLUMN {name} {definition}")
 	connection.execute(
 		"""CREATE TRIGGER IF NOT EXISTS assign_contribution_receipt_number
 		AFTER INSERT ON contribution_payments
@@ -3008,7 +3013,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		token = os.environ.get("WHATSAPP_ACCESS_TOKEN", "").strip()
 		phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
 		if not token or not phone_id or not recipient:
-			return
+			return False
 		payload = json.dumps({"messaging_product": "whatsapp", "to": recipient, "type": "text", "text": {"body": text}}).encode("utf-8")
 		request = Request(
 			f"https://graph.facebook.com/v25.0/{phone_id}/messages", data=payload,
@@ -3016,11 +3021,12 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		)
 		try:
 			with urlopen(request, timeout=12):
-				pass
-		except OSError:
+				return True
+		except OSError as error:
 			# Webhook tetap sukses agar Meta tidak mengirim ulang transaksi hanya
 			# karena balasan teks sedang gagal.
-			pass
+			print(f"WhatsApp reply tidak terkirim ({type(error).__name__}).", flush=True)
+			return False
 
 	def handle_whatsapp_webhook(self):
 		"""Terima perintah iuran/pengeluaran dengan signature Meta yang valid.
@@ -3048,12 +3054,14 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		if not isinstance(payload, dict):
 			self.send_json(400, {"error": "Webhook WhatsApp tidak valid."})
 			return
+		text_event_count = 0
 		for entry in payload.get("entry", []):
 			for change in entry.get("changes", []) if isinstance(entry, dict) else []:
 				value = change.get("value", {}) if isinstance(change, dict) else {}
 				for message in value.get("messages", []) if isinstance(value, dict) else []:
 					if not isinstance(message, dict) or message.get("type") != "text":
 						continue
+					text_event_count += 1
 					message_id = str(message.get("id", ""))[:255]
 					phone = self.whatsapp_phone(message.get("from", ""))
 					text = str((message.get("text") or {}).get("body", "")).strip()
@@ -3061,18 +3069,32 @@ class KifayahHandler(BaseHTTPRequestHandler):
 						continue
 					with connect_database() as connection:
 						if connection.execute("INSERT OR IGNORE INTO whatsapp_webhook_events (message_id) VALUES (?)", (message_id,)).rowcount == 0:
+							print(f"WhatsApp command duplikat diabaikan ({message_id[-8:]}).", flush=True)
 							continue
 						reply = self.process_whatsapp_command(connection, phone, text)
+						command = text.split("#", 1)[0].strip().upper()[:32]
+						outcome = "tercatat" if reply.startswith(("Pengajuan iuran", "Pengeluaran BSK")) else "ditolak"
+						connection.execute("UPDATE whatsapp_webhook_events SET command = ?, outcome = ? WHERE message_id = ?", (command, outcome, message_id))
+					print(f"WhatsApp {command or 'PESAN'} {outcome} ({message_id[-8:]}).", flush=True)
 					self.whatsapp_send_text(phone, reply)
+		if not text_event_count:
+			print("Webhook WhatsApp diterima tanpa pesan teks; tidak ada transaksi yang dibuat.", flush=True)
 		self.send_json(200, {"received": True})
 
 	def process_whatsapp_command(self, connection, phone, text):
 		parts = [part.strip() for part in text.split("#")]
 		command = parts[0].upper() if parts else ""
-		if command == "IURAN" and len(parts) == 4:
-			period, amount_text, paid_at = parts[1:]
+		if command == "IURAN" and len(parts) in (4, 5):
+			# Urutan baru mengikuti form Admin: bulan, tanggal, nominal, catatan.
+			# Format empat bagian lama tetap didukung untuk warga yang sudah menerima
+			# petunjuk sebelumnya.
+			if len(parts) == 5:
+				period, paid_at, amount_text, note = parts[1:]
+			else:
+				period, amount_text, paid_at = parts[1:]
+				note = "Pengajuan melalui WhatsApp"
 			if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", period) or not amount_text.isdigit():
-				return "Format iuran belum benar. Contoh: IURAN#2026-12#5000#2026-12-08"
+				return "Format iuran belum benar. Contoh: IURAN#2026-12#2026-12-08#5000#Transfer QRIS"
 			try:
 				date.fromisoformat(paid_at)
 				amount = int(amount_text)
@@ -3089,16 +3111,20 @@ class KifayahHandler(BaseHTTPRequestHandler):
 				return "Iuran untuk periode tersebut sudah tercatat."
 			connection.execute(
 				"INSERT INTO contribution_payments (resident_id, family_card_number, period, amount, paid_at, note, method, source, status) VALUES (?, ?, ?, ?, ?, ?, 'WhatsApp', 'account', 'Sedang Direview')",
-				(resident["id"], resident["family_card_number"] or "", period, amount, paid_at, "Pengajuan melalui WhatsApp"),
+				(resident["id"], resident["family_card_number"] or "", period, amount, paid_at, note[:500] or "Pengajuan melalui WhatsApp"),
 			)
 			return f"Pengajuan iuran {period} sebesar Rp{amount:,} untuk {resident['full_name']} sudah dicatat dan menunggu verifikasi bendahara."
-		if command == "KELUAR" and len(parts) == 5:
+		if command == "KELUAR" and len(parts) in (5, 6):
 			admins = {self.whatsapp_phone(value) for value in os.environ.get("WHATSAPP_ADMIN_PHONES", "").split(",") if value.strip()}
 			if phone not in admins:
 				return "Nomor ini tidak berwenang mencatat pengeluaran BSK."
-			entry_date, amount_text, category, note = parts[1:]
-			if category not in ("Operasional", "Pelayanan Kematian", "Lainnya") or not amount_text.isdigit() or not note:
-				return "Format pengeluaran belum benar. Contoh: KELUAR#2026-12-08#200000#Pelayanan Kematian#Pembelian kain kafan"
+			if len(parts) == 6:
+				entry_date, amount_text, category, title, note = parts[1:]
+			else:
+				entry_date, amount_text, category, note = parts[1:]
+				title = "Pengeluaran WhatsApp"
+			if category not in ("Operasional", "Pelayanan Kematian", "Lainnya") or not amount_text.isdigit() or not title or not note:
+				return "Format pengeluaran belum benar. Contoh: KELUAR#2026-12-08#200000#Pelayanan Kematian#Pembelian kain kafan#1 roll"
 			try:
 				date.fromisoformat(entry_date)
 				amount = int(amount_text)
@@ -3106,9 +3132,9 @@ class KifayahHandler(BaseHTTPRequestHandler):
 				return "Tanggal atau nominal pengeluaran tidak valid."
 			if not 1 <= amount <= 1_000_000_000:
 				return "Nominal pengeluaran tidak valid."
-			connection.execute("INSERT INTO finance_entries (entry_date, title, description, income, expense, category) VALUES (?, ?, ?, 0, ?, ?)", (entry_date, "Pengeluaran WhatsApp", note[:1000], amount, category))
+			connection.execute("INSERT INTO finance_entries (entry_date, title, description, income, expense, category) VALUES (?, ?, ?, 0, ?, ?)", (entry_date, title[:160], note[:1000], amount, category))
 			return f"Pengeluaran BSK sebesar Rp{amount:,} sudah dicatat."
-		return "Format tidak dikenali. Iuran: IURAN#YYYY-MM#NOMINAL#YYYY-MM-DD. Admin: KELUAR#YYYY-MM-DD#NOMINAL#KATEGORI#CATATAN."
+		return "Format tidak dikenali. Iuran: IURAN#YYYY-MM#YYYY-MM-DD#NOMINAL#CATATAN. Admin: KELUAR#YYYY-MM-DD#NOMINAL#KATEGORI#JUDUL#CATATAN."
 
 	def session_token(self):
 		cookie = SimpleCookie()

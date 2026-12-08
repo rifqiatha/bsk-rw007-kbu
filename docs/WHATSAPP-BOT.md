@@ -1,48 +1,49 @@
 # Integrasi WhatsApp BSK
 
-Dokumen ini adalah prosedur aman untuk menghubungkan WhatsApp Business Cloud API. Jangan pernah mengirim token, App Secret, atau QRIS ke grup WhatsApp atau GitHub.
+Integrasi ini menerima perintah teks WhatsApp melalui Cloud API. Rahasia (`ACCESS_TOKEN`, App Secret, dan verify token) hanya boleh disimpan di `/opt/kifayah/.env`, tidak di GitHub atau chat.
 
-## Batasan penting
+## Alur yang aman
 
-WhatsApp tidak dapat membuktikan bahwa transfer QRIS/bank benar-benar berhasil. Pesan warga hanya menjadi *pengajuan setoran* (`Sedang Direview`), lalu bendahara memverifikasi bukti dan mutasi rekening di panel Admin. Setelah diverifikasi, pemasukan iuran otomatis masuk ke Data Keuangan BSK. Pengeluaran dari admin dapat dicatat otomatis hanya dari nomor admin yang didaftarkan secara khusus.
+Pesan iuran warga hanya membuat setoran berstatus **Sedang Direview**. Bendahara tetap memeriksa bukti dan mutasi sebelum memverifikasi. Pengeluaran hanya dapat dibuat oleh nomor yang terdapat pada `WHATSAPP_ADMIN_PHONES`.
 
-## Template pesan
+Setiap pesan teks yang diproses meninggalkan jejak aman pada tabel `whatsapp_webhook_events`: nama perintah, waktu, dan hasil `tercatat` atau `ditolak`. Isi chat, token, dan nomor telepon tidak dimasukkan ke log aplikasi.
 
-Warga mengirim dari nomor yang sama dengan nomor HP pada data warga iuran:
+## Template sesuai panel Admin
+
+Identitas warga diperoleh dari nomor WhatsApp pengirim yang harus sama dengan nomor HP di **Data Kartu Keluarga**. Dengan begitu, satu KK dan data warganya konsisten dengan tombol **Tambah Iuran** di panel.
 
 ```text
-IURAN#2026-12#5000#2026-12-08
+IURAN#2026-12#2026-12-08#5000#Transfer QRIS
 ```
 
-Format: `IURAN#YYYY-MM#NOMINAL#YYYY-MM-DD`. Bot membalas bahwa setoran tercatat untuk ditinjau. Satu KK hanya boleh satu setoran per periode.
+Urutan mengikuti form: `IURAN#BULAN_IURAN#TANGGAL_PEMBAYARAN#NOMINAL#CATATAN`.
 
-Admin terdaftar memakai:
+Contoh pengeluaran mengikuti form **Tambah Catatan** di Data Keuangan BSK:
 
 ```text
-KELUAR#2026-12-08#200000#Pelayanan Kematian#Pembelian kain kafan
+KELUAR#2026-12-08#200000#Pelayanan Kematian#Pembelian Kain Kafan#1 roll kain kafan
 ```
 
-Format: `KELUAR#YYYY-MM-DD#NOMINAL#KATEGORI#CATATAN`. Kategori harus salah satu dari `Operasional`, `Pelayanan Kematian`, atau `Lainnya`.
+Urutan: `KELUAR#TANGGAL#NOMINAL#KATEGORI#JUDUL#CATATAN`. Kategori hanya `Operasional`, `Pelayanan Kematian`, atau `Lainnya`.
 
-Untuk donasi yang bukan iuran, gunakan catatan keuangan manual dari panel Admin. Jangan menyamakan donasi sukarela dengan iuran warga.
+Format lama tetap didukung untuk kompatibilitas, tetapi gunakan format di atas mulai sekarang. Karakter `#` tidak boleh dipakai dalam judul maupun catatan.
 
-## Langkah Meta WhatsApp Cloud API
+## Konfigurasi Meta dan CasaOS
 
-1. Buat aplikasi di [Meta for Developers](https://developers.facebook.com/) lalu tambahkan produk **WhatsApp**.
-2. Gunakan nomor WhatsApp Business khusus bot, bukan nomor pribadi pengurus.
-3. Catat `Phone number ID`, token akses permanen/System User token, dan App Secret. Batasi akses token hanya untuk aplikasi ini.
-4. Siapkan URL HTTPS publik untuk webhook: `https://www.bsk-rw007-kbu.site/api/integrations/whatsapp/webhook` dan buat *verify token* acak minimal 32 karakter, misalnya dengan `openssl rand -hex 32`. Endpoint memeriksa *verify token* saat pendaftaran dan signature `X-Hub-Signature-256` untuk setiap pesan masuk.
-5. Di CasaOS, buat atau ubah `/opt/kifayah/.env` (berada di server, tidak masuk Git) menjadi:
+1. Buat aplikasi Meta, tambahkan produk **WhatsApp**, dan gunakan nomor Business khusus bot.
+2. Atur callback: `https://www.bsk-rw007-kbu.site/api/integrations/whatsapp/webhook`.
+3. Masukkan verify token yang sama dengan `WHATSAPP_VERIFY_TOKEN`, lalu subscribe hanya field `messages`.
+4. Isi `/opt/kifayah/.env`:
 
 ```text
-WHATSAPP_VERIFY_TOKEN=<token-acak>
+WHATSAPP_VERIFY_TOKEN=<token-acak-minimal-32-karakter>
 WHATSAPP_APP_SECRET=<app-secret-meta>
 WHATSAPP_ACCESS_TOKEN=<token-sistem-meta>
 WHATSAPP_PHONE_NUMBER_ID=<id-nomor-meta>
 WHATSAPP_ADMIN_PHONES=62812xxxxxxx,62813xxxxxxx
 ```
 
-6. Tarik rilis terbaru dan buat ulang container agar nilai `.env` diteruskan ke aplikasi:
+5. Setelah rilis baru, perbarui container:
 
 ```bash
 cd /opt/kifayah
@@ -50,16 +51,10 @@ git pull origin main
 KIFAYAH_DIR=/opt/kifayah docker compose -f deploy/docker-compose.yml --env-file .env up -d --force-recreate
 ```
 
-7. Daftarkan URL webhook dan nilai `WHATSAPP_VERIFY_TOKEN` yang sama pada halaman **WhatsApp > Configuration** di Meta, lalu subscribe field `messages`.
-8. Pastikan nomor HP warga di menu **Data Kartu Keluarga** memakai format internasional, misalnya `62812xxxxxxx`. Daftarkan nomor admin hanya pada `WHATSAPP_ADMIN_PHONES`.
-9. Uji dahulu pada nomor test Meta. Coba template `IURAN`, pastikan hanya menjadi *Sedang Direview*, lalu verifikasi melalui menu iuran. Coba template `KELUAR` dari nomor admin dan periksa Data Keuangan BSK.
+6. Pantau hasil pemrosesan dengan:
 
-## Keamanan operasional
+```bash
+docker compose -f deploy/docker-compose.yml --env-file .env logs -f --tail=100
+```
 
-- Jangan membuat setoran menjadi terverifikasi hanya berdasarkan chat.
-- Cocokkan mutasi rekening/QRIS dan bukti sebelum verifikasi.
-- Ganti token segera bila pernah terkirim atau terlihat orang lain.
-- Batasi nomor admin dan simpan log webhook untuk audit.
-- Gunakan satu nomor bot khusus supaya perintah pengeluaran tidak bercampur dengan chat pribadi.
-
-> Webhook tidak menampilkan token pada respons, log aplikasi, ataupun GitHub. Bila sebuah token pernah ditempel di chat, terminal yang terekam, atau commit, cabut token tersebut di Meta dan gunakan token baru.
+Contoh log yang berhasil: `WhatsApp KELUAR tercatat (...)`. Bila tertulis `ditolak`, perbaiki format pesan, nomor HP warga, atau daftar `WHATSAPP_ADMIN_PHONES` sesuai pesan balasan bot.
