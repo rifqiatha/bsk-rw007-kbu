@@ -57,7 +57,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", 96 * 1024 * 1024))
 # Label rilis backend. Nilai ini dikirim ke peramban lewat /api/session supaya
 # bisa dipastikan apakah server sudah menjalankan kode terbaru. Gunakan satu
 # label per minggu dengan format tahun-minggu ISO (YYYY-Www), bukan per commit.
-APP_BUILD = "2026-W50-whatsapp-diagnostics"
+APP_BUILD = "2026-W50-whatsapp-simple"
 MAX_PAYMENT_PROOF_SIZE = 5 * 1024 * 1024
 
 IMAGE_TYPES = {
@@ -3047,6 +3047,52 @@ class KifayahHandler(BaseHTTPRequestHandler):
 		)
 		return f"Pengajuan iuran {period} sebesar Rp{amount:,} untuk {resident['full_name']} sudah dicatat dan menunggu verifikasi bendahara."
 
+	def create_whatsapp_operator_contribution(self, connection, phone, name, amount):
+		"""Catat iuran berdasarkan nama bila dikirim pengelola yang dipercaya."""
+		if phone not in self.whatsapp_admin_phones():
+			return "Pencatatan atas nama warga hanya dapat dikirim oleh nomor pengelola BSK yang terdaftar."
+		name_key = self.whatsapp_name_key(name)
+		if not name_key or not 1 <= amount <= 1_000_000_000:
+			return "Nama atau nominal pembayaran tidak valid."
+		matches = [
+			row for row in connection.execute("SELECT id, full_name, family_card_number FROM contribution_residents WHERE active = 1").fetchall()
+			if self.whatsapp_name_key(row["full_name"]) == name_key
+		]
+		if not matches:
+			return "Nama warga tidak ditemukan. Periksa ejaan nama pada Data Kartu Keluarga."
+		if len(matches) > 1:
+			return "Nama warga lebih dari satu. Pilih warga yang tepat melalui panel Admin."
+		now = datetime.now().astimezone()
+		return self.create_whatsapp_contribution(
+			connection, matches[0], now.strftime("%Y-%m"), now.date().isoformat(), amount,
+			f"Dikirim pengelola via WhatsApp pada {now:%Y-%m-%d %H:%M %Z}", "WhatsApp Pengelola",
+		)
+
+	def whatsapp_expense_category(self, detail):
+		"""Pilih kategori yang aman untuk teks pengeluaran singkat pengelola."""
+		text = self.whatsapp_name_key(detail)
+		if any(word in text for word in ("kafan", "kematian", "jenazah", "pemakaman")):
+			return "Pelayanan Kematian"
+		if any(word in text for word in ("listrik", "air", "administrasi", "operasional", "atk", "konsumsi")):
+			return "Operasional"
+		return "Lainnya"
+
+	def create_whatsapp_expense(self, connection, phone, amount, title, category=None, note=""):
+		if phone not in self.whatsapp_admin_phones():
+			return "Nomor ini tidak berwenang mencatat pengeluaran BSK."
+		if not 1 <= amount <= 1_000_000_000 or not title.strip():
+			return "Nominal atau keterangan pengeluaran tidak valid."
+		now = datetime.now().astimezone()
+		category = category or self.whatsapp_expense_category(title)
+		note = note.strip() or f"Dikirim pengelola via WhatsApp pada {now:%Y-%m-%d %H:%M %Z}"
+		clean_title = title.strip()
+		clean_title = clean_title[:1].upper() + clean_title[1:]
+		connection.execute(
+			"INSERT INTO finance_entries (entry_date, title, description, income, expense, category) VALUES (?, ?, ?, 0, ?, ?)",
+			(now.date().isoformat(), clean_title[:160], note[:1000], amount, category),
+		)
+		return f"Pengeluaran BSK sebesar Rp{amount:,} untuk {clean_title} sudah dicatat. Periksa atau edit di Data Keuangan BSK bila perlu."
+
 	def whatsapp_send_text(self, recipient, text):
 		"""Balas pesan hanya bila konfigurasi Cloud API lengkap tersedia."""
 		token = os.environ.get("WHATSAPP_ACCESS_TOKEN", "").strip()
@@ -3144,28 +3190,34 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			flags=re.IGNORECASE,
 		)
 		if operator_match:
-			if phone not in self.whatsapp_admin_phones():
-				return "Pencatatan atas nama warga hanya dapat dikirim oleh nomor pengelola BSK yang terdaftar."
-			name_key = self.whatsapp_name_key(operator_match.group("name"))
 			amount_text = re.sub(r"\D", "", operator_match.group("amount"))
-			if not name_key or not amount_text:
+			if not amount_text:
 				return "Nama atau nominal pembayaran tidak valid."
-			amount = int(amount_text)
-			if not 1 <= amount <= 1_000_000_000:
-				return "Nominal iuran tidak valid."
-			matches = [
-				row for row in connection.execute("SELECT id, full_name, family_card_number FROM contribution_residents WHERE active = 1").fetchall()
-				if self.whatsapp_name_key(row["full_name"]) == name_key
-			]
-			if not matches:
-				return "Nama warga tidak ditemukan. Periksa ejaan nama pada Data Kartu Keluarga."
-			if len(matches) > 1:
-				return "Nama warga lebih dari satu. Gunakan format IURAN lengkap melalui panel Admin agar warga yang dipilih tepat."
-			now = datetime.now().astimezone()
-			return self.create_whatsapp_contribution(
-				connection, matches[0], now.strftime("%Y-%m"), now.date().isoformat(), amount,
-				f"Dikirim pengelola via WhatsApp pada {now:%Y-%m-%d %H:%M %Z}", "WhatsApp Pengelola",
+			return self.create_whatsapp_operator_contribution(connection, phone, operator_match.group("name"), int(amount_text))
+
+		# Format paling singkat untuk bendahara: "Krisna Wibowo 5000".
+		# Hanya nomor admin boleh menggunakan pencatatan berdasarkan nama, agar
+		# orang lain tidak dapat memasukkan iuran atas nama warga mana pun.
+		simple_contribution_match = re.fullmatch(
+			r"\s*(?P<name>[A-Za-z][\w .,'-]{1,119}?)\s+(?:sebesar\s+)?(?:rp\.?\s*)?(?P<amount>[0-9][0-9.,]*)\s*[.!]?\s*",
+			text, flags=re.IGNORECASE,
+		)
+		if simple_contribution_match:
+			amount_text = re.sub(r"\D", "", simple_contribution_match.group("amount"))
+			return self.create_whatsapp_operator_contribution(
+				connection, phone, simple_contribution_match.group("name"), int(amount_text or 0),
 			)
+
+		# Format singkat pengeluaran: "200.000 untuk pembelian kain kafan 1 roll".
+		# Tanggal diambil dari waktu server dan kategori ditentukan dari kata kunci;
+		# admin selalu dapat mengubah detailnya lewat Data Keuangan BSK.
+		simple_expense_match = re.fullmatch(
+			r"\s*(?:keluar(?:kan)?\s*)?(?:rp\.?\s*)?(?P<amount>[0-9][0-9.,]*)\s+(?:untuk|buat)\s+(?P<title>[\w .,'()/-]{3,160}?)\s*[.!]?\s*",
+			text, flags=re.IGNORECASE,
+		)
+		if simple_expense_match:
+			amount_text = re.sub(r"\D", "", simple_expense_match.group("amount"))
+			return self.create_whatsapp_expense(connection, phone, int(amount_text or 0), simple_expense_match.group("title"))
 
 		parts = [part.strip() for part in text.split("#")]
 		command = parts[0].upper() if parts else ""
@@ -3212,8 +3264,8 @@ class KifayahHandler(BaseHTTPRequestHandler):
 			if not 1 <= amount <= 1_000_000_000:
 				return "Nominal pengeluaran tidak valid."
 			connection.execute("INSERT INTO finance_entries (entry_date, title, description, income, expense, category) VALUES (?, ?, ?, 0, ?, ?)", (entry_date, title[:160], note[:1000], amount, category))
-			return f"Pengeluaran BSK sebesar Rp{amount:,} sudah dicatat."
-		return "Format tidak dikenali. Iuran: IURAN#YYYY-MM#YYYY-MM-DD#NOMINAL#CATATAN. Admin: KELUAR#YYYY-MM-DD#NOMINAL#KATEGORI#JUDUL#CATATAN."
+			return f"Pengeluaran BSK sebesar Rp{amount:,} sudah dicatat. Periksa atau edit di Data Keuangan BSK bila perlu."
+		return "Pesan belum dikenali. Pengelola dapat menulis: Krisna Wibowo 5000, atau 200000 untuk pembelian kain kafan 1 roll."
 
 	def session_token(self):
 		cookie = SimpleCookie()
@@ -5470,6 +5522,7 @@ class KifayahHandler(BaseHTTPRequestHandler):
 				entry_type = payload.get("entry_type", "")
 				category = payload.get("category", "")
 				amount = payload.get("amount")
+				entry_id = payload.get("entry_id")
 				rt = str(payload.get("rt", "")).strip()
 				rw = str(payload.get("rw", "")).strip()
 				if not isinstance(entry_date, str):
@@ -5481,20 +5534,31 @@ class KifayahHandler(BaseHTTPRequestHandler):
 					raise ValueError("Catatan transaksi maksimal 1.000 karakter.")
 				if entry_type not in ("income", "expense") or type(amount) is not int or not 1 <= amount <= 1_000_000_000_000:
 					raise ValueError("Jenis dan nominal transaksi tidak valid.")
+				if entry_id is not None and (type(entry_id) is not int or entry_id < 1):
+					raise ValueError("ID transaksi tidak valid.")
 				if category not in ("Iuran", "Donasi", "Operasional", "Pelayanan Kematian", "Lainnya"):
 					raise ValueError("Kategori transaksi tidak valid.")
 				if (rt and not rt.isdigit()) or (rw and not rw.isdigit()):
 					raise ValueError("RT dan RW harus berupa angka.")
 				income, expense = (amount, 0) if entry_type == "income" else (0, amount)
 				with connect_database() as connection:
-					cursor = connection.execute(
-						"INSERT INTO finance_entries (entry_date, title, description, income, expense, rt, rw, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-						(entry_date, title.strip(), description.strip(), income, expense, rt, rw, category),
-					)
+					if entry_id:
+						cursor = connection.execute(
+							"UPDATE finance_entries SET entry_date = ?, title = ?, description = ?, income = ?, expense = ?, rt = ?, rw = ?, category = ? "
+							"WHERE id = ? AND source = ''",
+							(entry_date, title.strip(), description.strip(), income, expense, rt, rw, category, entry_id),
+						)
+						if cursor.rowcount == 0:
+							raise ValueError("Catatan tidak ditemukan atau merupakan iuran otomatis yang tidak dapat diubah di sini.")
+					else:
+						cursor = connection.execute(
+							"INSERT INTO finance_entries (entry_date, title, description, income, expense, rt, rw, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+							(entry_date, title.strip(), description.strip(), income, expense, rt, rw, category),
+						)
 			except (ValueError, TypeError, sqlite3.Error) as error:
 				self.send_json(400, {"error": str(error) or "Transaksi tidak dapat disimpan."})
 				return
-			self.send_json(201, {"id": cursor.lastrowid})
+			self.send_json(200 if entry_id else 201, {"id": entry_id or cursor.lastrowid, "updated": bool(entry_id)})
 			return
 		if path.startswith("/api/admin/news/") and path.endswith("/image"):
 			try:

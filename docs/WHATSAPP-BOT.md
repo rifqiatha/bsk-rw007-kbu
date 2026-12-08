@@ -8,7 +8,28 @@ Pesan iuran warga hanya membuat setoran berstatus **Sedang Direview**. Bendahara
 
 Setiap pesan teks yang diproses meninggalkan jejak aman pada tabel `whatsapp_webhook_events`: nama perintah, waktu, dan hasil `tercatat` atau `ditolak`. Isi chat, token, dan nomor telepon tidak dimasukkan ke log aplikasi.
 
-## Template sesuai panel Admin
+## Pesan singkat untuk pengelola
+
+Pengelola cukup mengirim chat pribadi ke bot dari nomor yang tercantum pada
+`WHATSAPP_ADMIN_PHONES`. Bot mengambil tanggal dan bulan dari waktu server,
+menentukan kategori pengeluaran secara wajar, lalu setiap catatan tetap dapat
+**diedit atau dihapus** di **Data Keuangan BSK** bila ada salah ketik.
+
+```text
+Krisna Wibowo 5000
+200000 untuk pembelian kain kafan 1 roll
+```
+
+Pesan pertama membuat iuran untuk warga bernama tepat `Krisna Wibowo`, dengan
+status **Sedang Direview**. Pesan kedua membuat pengeluaran pada tanggal hari
+itu dengan kategori **Pelayanan Kematian** karena terdapat kata `kafan`.
+Pengeluaran selain kata kunci kematian, operasional, listrik, air, administrasi,
+ATK, atau konsumsi diberi kategori **Lainnya** agar bendahara dapat memeriksanya.
+
+Jika nama warga ganda atau tidak ditemukan, bot tidak mencatat apa pun dan
+meminta pengelola memperbaiki nama atau memilih warga melalui panel Admin.
+
+## Template lengkap (opsional)
 
 Identitas warga diperoleh dari nomor WhatsApp pengirim yang harus sama dengan nomor HP di **Data Kartu Keluarga**. Dengan begitu, satu KK dan data warganya konsisten dengan tombol **Tambah Iuran** di panel.
 
@@ -26,7 +47,7 @@ KELUAR#2026-12-08#200000#Pelayanan Kematian#Pembelian Kain Kafan#1 roll kain kaf
 
 Urutan: `KELUAR#TANGGAL#NOMINAL#KATEGORI#JUDUL#CATATAN`. Kategori hanya `Operasional`, `Pelayanan Kematian`, atau `Lainnya`.
 
-Format lama tetap didukung untuk kompatibilitas, tetapi gunakan format di atas mulai sekarang. Karakter `#` tidak boleh dipakai dalam judul maupun catatan.
+Format lengkap tetap didukung untuk kompatibilitas. Karakter `#` tidak boleh dipakai dalam judul maupun catatan.
 
 ### Mode satu nomor pengelola
 

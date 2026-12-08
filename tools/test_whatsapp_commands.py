@@ -101,6 +101,24 @@ class WhatsAppCommandTests(unittest.TestCase):
         row = self.connection.execute("SELECT title, description, expense, category FROM finance_entries").fetchone()
         self.assertEqual(tuple(row), ("Pembelian Kain Kafan", "1 roll kain kafan", 200000, "Pelayanan Kematian"))
 
+    def test_admin_short_contribution_records_matching_resident(self):
+        result = self.command("62881080706410", "Krisna Wibowo 5.000")
+        self.assertIn("Pengajuan iuran", result)
+        row = self.connection.execute("SELECT amount, method, status FROM contribution_payments").fetchone()
+        self.assertEqual(tuple(row), (5000, "WhatsApp Pengelola", "Sedang Direview"))
+
+    def test_admin_short_expense_classifies_kafan(self):
+        result = self.command("62881080706410", "200.000 untuk pembelian kain kafan 1 roll")
+        self.assertIn("Pengeluaran BSK", result)
+        row = self.connection.execute("SELECT title, expense, category FROM finance_entries").fetchone()
+        self.assertEqual(tuple(row), ("Pembelian kain kafan 1 roll", 200000, "Pelayanan Kematian"))
+
+    def test_short_commands_reject_non_admin(self):
+        result = self.command("628822222222", "Krisna Wibowo 5000")
+        self.assertIn("nomor pengelola", result)
+        result = self.command("628822222222", "200000 untuk pembelian kain kafan 1 roll")
+        self.assertIn("tidak berwenang", result)
+
     def test_webhook_source_must_match_configured_bot_phone(self):
         with patch.dict(os.environ, {"WHATSAPP_PHONE_NUMBER_ID": "1500873523107629"}):
             self.assertTrue(self.handler.whatsapp_matches_configured_phone({"metadata": {"phone_number_id": "1500873523107629"}}))

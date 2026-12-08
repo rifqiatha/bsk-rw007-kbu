@@ -4457,6 +4457,14 @@ async function loadAdminFinance() {
         drill.addEventListener("click", () => openContributionDetail(entry.source_period, entry.title));
         footer.append(badge, drill);
       }
+		  if (!entry.source) {
+			const edit = document.createElement("button");
+			edit.type = "button";
+			edit.className = "text-button finance-edit-button";
+			edit.textContent = "Edit Catatan";
+			edit.addEventListener("click", () => openFinanceEntryEditor(entry));
+			footer.append(edit);
+		  }
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "text-button finance-remove-button";
@@ -4554,6 +4562,7 @@ document.querySelector("#finance-entry-form").addEventListener("submit", async (
   event.preventDefault();
   const form = event.currentTarget;
   const result = document.querySelector("#finance-entry-result");
+	const entryId = form.elements.entry_id.value ? Number(form.elements.entry_id.value) : null;
   result.textContent = "Menyimpan...";
   try {
     await request("/api/admin/finance", {
@@ -4567,11 +4576,12 @@ document.querySelector("#finance-entry-form").addEventListener("submit", async (
         amount: Number(form.elements.amount.value),
         rt: form.elements.rt.value,
         rw: form.elements.rw.value,
+		entry_id: entryId,
       }),
     });
     form.reset();
     form.elements.entry_date.value = new Date().toISOString().slice(0, 10);
-    result.textContent = "Catatan keuangan berhasil ditambahkan.";
+		result.textContent = entryId ? "Catatan keuangan berhasil diperbarui." : "Catatan keuangan berhasil ditambahkan.";
     financeEntryDialog.close();
     await loadAdminFinance();
   } catch (error) { result.textContent = error.message; }
@@ -4683,6 +4693,9 @@ const financeOpeningBalanceForm = document.querySelector("#finance-opening-balan
 document.querySelector("#add-finance-entry")?.addEventListener("click", () => {
   if (!financeEntryDialog || !financeEntryForm) return;
   financeEntryForm.reset();
+	financeEntryForm.elements.entry_id.value = "";
+	document.querySelector("#finance-entry-dialog h2").textContent = "Tambah Catatan Keuangan";
+	document.querySelector("#finance-entry-form button[type='submit']").textContent = "Tambah Catatan";
   financeEntryForm.elements.entry_date.value = new Date().toISOString().slice(0, 10);
   document.querySelector("#finance-entry-result").textContent = "";
   if (!financeEntryDialog.open) {
@@ -4696,6 +4709,25 @@ document.querySelector("#add-finance-entry")?.addEventListener("click", () => {
   }
   financeEntryForm.elements.title.focus({ preventScroll: true });
 });
+
+function openFinanceEntryEditor(entry) {
+	if (!financeEntryDialog || !financeEntryForm) return;
+	financeEntryForm.reset();
+	financeEntryForm.elements.entry_id.value = String(entry.id);
+	financeEntryForm.elements.entry_date.value = entry.entry_date || "";
+	financeEntryForm.elements.title.value = entry.title || "";
+	financeEntryForm.elements.description.value = entry.description || "";
+	financeEntryForm.elements.entry_type.value = Number(entry.income) > 0 ? "income" : "expense";
+	financeEntryForm.elements.category.value = entry.category || "Lainnya";
+	financeEntryForm.elements.amount.value = String(Number(entry.income) > 0 ? entry.income : entry.expense);
+	financeEntryForm.elements.rt.value = entry.rt || "";
+	financeEntryForm.elements.rw.value = entry.rw || "";
+	document.querySelector("#finance-entry-dialog h2").textContent = "Edit Catatan Keuangan";
+	document.querySelector("#finance-entry-form button[type='submit']").textContent = "Simpan Perubahan";
+	document.querySelector("#finance-entry-result").textContent = "";
+	if (!financeEntryDialog.open) financeEntryDialog.showModal();
+	financeEntryForm.elements.title.focus({ preventScroll: true });
+}
 
 document.querySelector("#finance-entry-close")?.addEventListener("click", () => financeEntryDialog.close());
 document.querySelector("#finance-entry-cancel")?.addEventListener("click", () => financeEntryDialog.close());
